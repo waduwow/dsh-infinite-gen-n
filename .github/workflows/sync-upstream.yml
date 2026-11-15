@@ -1,0 +1,74 @@
+name: Sync upstream
+
+# 每天把上游 Minglink/dsh-infinite-gen-n 的更新拉到自己的 fork。
+#
+# 时间：UTC 19:00，也就是北京时间凌晨 03:00。
+# 想立刻跑一次：Actions 页面里点「Run workflow」（下面那个 workflow_dispatch）。
+
+on:
+  schedule:
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Merge upstream
+        run: |
+          set -e
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          echo "== 当前 HEAD =="
+          git log --oneline -1
+
+          echo "== 抓上游 =="
+          git remote add upstream https://github.com/Minglink/dsh-infinite-gen-n.git
+          git fetch --prune upstream
+
+          echo "== 上游最近提交 =="
+          git log --oneline -3 upstream/main
+
+          echo "== 合并 =="
+          # 能快进就快进，不能快进就做一次普通合并，冲突时以上游为准
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "已经是最新，没有要合的东西"
+            exit 0
+          fi
+
+          if git merge --ff-only upstream/main; then
+            echo "快进合并成功"
+          else
+            echo "不能快进，做普通合并"
+            git merge upstream/main -m "chore: sync upstream $(date -u +%Y-%m-%d)" -X theirs
+          fi
+
+          echo "== 推回 fork =="
+          git push origin HEAD:main
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### 同步结果"
+            echo ""
+            echo '```'
+            git log --oneline -3
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
