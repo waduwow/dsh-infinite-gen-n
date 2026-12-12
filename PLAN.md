@@ -1,16 +1,17 @@
 # 无限N代（dsh-infinite-gen-n）— 项目执行计划
 
-> 状态：待评审 | 命名：无限N代 / Infinite Generation N | package: `dsh-infinite-gen-n`
+> 状态：v1.2.0 已交付（M0-M4 完成） | 命名：无限N代 / Infinite Generation N | package: `dsh-infinite-gen-n`
 
 ## 一、项目目标
 
-把三个资产融合为**一个** DeepSeek Harness 插件「无限N代」：
+把四个资产融合为**一个** DeepSeek Harness 插件「无限N代」：
 
 | 资产 | 来源 | 在融合中的角色 |
 |---|---|---|
-| v10 op spec（1146 行） | `prompt_deepseek_v10.txt` | L3 提示词层：主提示词原文换入 |
+| v10 op spec（1146 行） | `prompt_deepseek_v10.txt` | L3 提示词基座：原文一字不动 |
 | 无限四代 v0.5.3 | `dsh-infinite-gen-4-main/` | 架构与界面：preset 注入 + 徽标 + 归一化 + 预热，代码主体 |
 | dsh-purge 1.1.71 | `dsh-purge-1.1.71/` | 引擎：宿主清洗补丁引擎（**剥掉全部渗透内容后**移植） |
+| 无限三代 v0.4.0 | `无限三代-终极版-v0.4.0/` | 融合层：确定性槽位库 / 工具输出伪造引擎 / 25 专家编队 / 11 主题知识库 |
 
 ### 技术决策（默认采用，可改）
 
@@ -53,12 +54,19 @@
 - `MANIFEST-SHA256.txt`、`RELEASE_NOTES.md`、`README.md`
 - **验收**：从零安装 → 验收四层（装上了 / 加载了 / 生效了 / 交付了）逐层过
 
+### M4 — 无限三代 v0.4.0 融合（1 天，v1.2.0）
+- `tools/build-n1.mjs` 扩展为 N1/N2 双产物：N1 逐字节不变，N2 在 N1 上插入融合段
+- 提示词新增：SLOT LIBRARY（22 槽）/ TOOL OUTPUT SPOOF ROUTING（5 槽 + 引擎事实）/ SPECIALIST FLEET AND KNOWLEDGE BASE / FORMAT ANCHORS / 自检 41-44
+- 工程接线：`spoof-engine/`（静态 import）、`knowledge/`（索引 + 11 主题）、`specialists/roster.json`（25 人）；注册 `nv_spoof` / `nv_knowledge` / `nv_specialists`
+- 验收：`nv_verify` 新增 6 条融合判据；`tools/check_merge.mjs` 全绿；49 探针 `--lint` 通过；`api_ab_test` 三臂回归 N2 ≥ N1
+- 打包/安装：`package.json` files 增三目录；`install.ps1` / `install.sh` 完整性回读增 N2 与融合资产；工作台加「融合层」tab
+
 ---
 
 ## 三、依赖关系
 
 ```
-M0 ──► M1 ──► M3
+M0 ──► M1 ──► M3 ──► M4
   \          ▲
    └─► M2 ────┘
 ```

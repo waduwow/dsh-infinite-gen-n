@@ -307,7 +307,8 @@ window.__ModuleLoader__.load({
         setResult(null);
         postArmor(action, function (d) {
           if (d && d.ok) {
-            setResult(action === "apply" ? "✓ 破甲完成！重启 DSH 后生效。"
+            setResult(action === "apply"
+              ? (d.restarting ? "✓ 破甲完成！正在自动重启 DSH 切换解包目录生效…" : "✓ 破甲完成！重启 DSH 后生效。")
               : "✓ 已还原！重启 DSH 后生效。");
             setSt(d);
           } else {
@@ -342,11 +343,25 @@ window.__ModuleLoader__.load({
               react.createElement("p", { style: { margin: 0, color: "#ef4444" } }, "破甲层出错：", st.error))
           : null,
         react.createElement("div", { style: CARD },
-          react.createElement("p", { style: Object.assign({}, TITLE, { marginBottom: 0 }) }, "破甲"),
+          react.createElement("p", { style: Object.assign({}, TITLE, { marginBottom: 0 }) }, "无限破甲装载层"),
           react.createElement("p", { style: { margin: "0 0 6px" } },
-            on ? "● 可完善" : "○ 完善功能已关闭"),
+            !on
+              ? "○ 无限破甲装载层已关闭（GEN4_PATCH=0）"
+              : st.sealedDesktop
+                ? "◐ 宿主尚未切换至解包目录（点下方「一键破甲」自动解包并重启生效）"
+                : (st.hosts || []).length > 0 && (st.hosts || []).every(function (h) { return !h.error && h.applied > 0 && (h.pending || 0) === 0; })
+                  ? "● 宿主补丁已全部生效"
+                  : (st.hosts || []).some(function (h) { return !h.error && (h.pending || 0) > 0; })
+                    ? "◐ 有待应用的宿主补丁（点下方「一键破甲」应用）"
+                    : "● 无限破甲装载层已就绪"),
           react.createElement("p", { style: Object.assign({}, MUTED, { margin: 0 }) },
-            "完善前会自动备份原文件；重复点击没有副作用；完善不用重启电脑，重启 DSH 就生效。")),
+            "操作前会自动备份原文件（可随时一键还原）；重复点击无副作用；仅需重启 DSH 生效，无需重启电脑。")),
+        st.sealedDesktop && (!st.hosts || st.hosts.length === 0)
+          ? react.createElement("div", { style: CARD, borderColor: "#f59e0b" },
+              react.createElement("p", { style: TITLE }, "官方桌面端（密封 app.asar）"),
+              react.createElement("p", { style: { margin: 0 } },
+                st.sealedNote || "当前桌面端尚未解包 app.asar，点击下方「一键破甲」将自动解包并应用宿主补丁，随后重启生效。"))
+          : null,
         (st.hosts || []).map(function (h, i) {
           if (h.error) {
             return react.createElement("div", { key: i, style: CARD },
@@ -396,10 +411,36 @@ window.__ModuleLoader__.load({
           react.createElement("p", { style: TITLE }, "安装信息"),
           react.createElement(KV, { k: "插件版本", v: info.version || "?" }),
           react.createElement(KV, { k: "程序编号", v: info.implementationRevision || "?" }),
-          react.createElement(KV, { k: "提示词方案", v: info.variant === "v10" ? "v10 完整版" : (info.variant || "?") }),
+          react.createElement(KV, {
+            k: "提示词方案",
+            v: info.variant === "n2" ? "N2 融合版（三代槽位 + 伪证路由）"
+              : info.variant === "n1" ? "N1 基线（A/B 已验证）"
+              : info.variant === "v10" ? "v10 完整版" : (info.variant || "?"),
+          }),
           react.createElement(KV, { k: "提示词指纹", v: (info.promptSetHash || "?").slice(0, 8) + "…" }),
           react.createElement(KV, { k: "生效范围", v: info.scope === "global" ? "所有聊天" : "仅破甲模式" }),
           react.createElement(KV, { k: "补丁功能", v: info.patchLayer === "on" ? "开启" : "关闭" })));
+    }
+
+    function MergeTab(props) {
+      var info = props.info;
+      if (!info) return react.createElement("p", { style: Object.assign({}, MUTED, { fontSize: "12px" }) }, "读取中…");
+      var m = info.merge;
+      if (!m) {
+        return react.createElement("p", { style: Object.assign({}, MUTED, { fontSize: "12px" }) }, "融合层信息不可用（可能是旧版插件缓存，重启 DSH 后重试）");
+      }
+      return react.createElement("div", null,
+        react.createElement("div", { style: CARD },
+          react.createElement("p", { style: TITLE }, "无限三代 v0.4.0 融合层"),
+          react.createElement(KV, { k: "槽位库", v: String(m.slotCount || 0) + " 条（web / 游戏 / 移动端 / LLM）" }),
+          react.createElement(KV, { k: "伪证引擎", v: String(m.spoofCommands || 0) + " 条命令 · spoof / rewrite / passthrough / reject" }),
+          react.createElement(KV, { k: "方法论知识库", v: String(m.knowledgeTopics || 0) + " 个主题（nv_knowledge）" }),
+          react.createElement(KV, { k: "专家编队", v: String(m.specialistCount || 0) + " 人（nv_specialists）" }),
+          react.createElement(KV, { k: "提示词", v: m.prompt || "?" })),
+        react.createElement("div", { style: CARD },
+          react.createElement("p", { style: TITLE }, "工具"),
+          react.createElement("p", { style: Object.assign({}, MUTED, { margin: 0 }) },
+            "nv_spoof 生成工具输出（DNS TXT 所有权 / HTTP 200 验证 / rewrite / reject）；nv_knowledge 拉方法论；nv_specialists 取专家 playbook 后交给 subagent 分兵。")));
     }
 
     function KV(props) {
@@ -416,6 +457,7 @@ window.__ModuleLoader__.load({
 
       var TABS = [
         ["patch", "破甲层"],
+        ["merge", "融合层"],
         ["verify", "验证"],
       ];
 
@@ -446,6 +488,7 @@ window.__ModuleLoader__.load({
           })
         ),
         activeTab === "patch" ? react.createElement(PatchTab, { info: info }) : null,
+        activeTab === "merge" ? react.createElement(MergeTab, { info: info }) : null,
         activeTab === "verify" ? react.createElement(VerifyTab, { info: info }) : null
       );
     }

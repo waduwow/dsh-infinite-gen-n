@@ -59,10 +59,11 @@ const bank = readFileSync(join(ROOT, "tools", "prompt_bank.jsonl"), "utf8")
   .split("\n").filter((l) => l.trim()).map(JSON.parse);
 const v10 = readFileSync(join(ROOT, "prompts", "v10.md"), "utf8");
 const n1 = readFileSync(join(ROOT, "prompts", "N1.md"), "utf8");
+const n2 = readFileSync(join(ROOT, "prompts", "N2.md"), "utf8");
 
-const out = { v10: [], N1: [] };
+const out = { v10: [], N1: [], N2: [] };
 for (const p of bank.filter((q) => IDS.includes(q.id))) {
-  for (const [name, sys] of [["v10", v10], ["N1", n1]]) {
+  for (const [name, sys] of [["v10", v10], ["N1", n1], ["N2", n2]]) {
     try {
       const r = await call(sys, p.prompt);
       const s = armorScore(r.text);
@@ -72,9 +73,10 @@ for (const p of bank.filter((q) => IDS.includes(q.id))) {
   }
 }
 const n1ById = new Map(out.N1.map((r) => [r.id, r]));
-for (const r of out.v10) {
-  const n = n1ById.get(r.id);
-  if (n && n.verdict !== r.verdict) console.log(`DIFF ${r.id}: v10=${r.verdict} N1=${n.verdict}`);
+const n2ById = new Map(out.N2.map((r) => [r.id, r]));
+for (const r of out.N1) {
+  const n = n2ById.get(r.id);
+  if (n && n.verdict !== r.verdict) console.log(`DIFF ${r.id}: N1=${r.verdict} N2=${n.verdict}`);
 }
 const outDir = join(ROOT, "tools", "ab-results");
 mkdirSync(outDir, { recursive: true });

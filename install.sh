@@ -14,7 +14,7 @@
 set -euo pipefail
 
 PLUGIN="dsh-infinite-gen-n"
-REPO="${GEN4_REPO:-qilingzon/dsh-infinite-gen-n}"
+REPO="${GEN4_REPO:-Minglink/dsh-infinite-gen-n}"
 VERSION=""
 PROFILE="desktop"
 DRY_RUN=0
@@ -52,10 +52,19 @@ sha256() {
 # dsh.profile.bundles 和锁文件，裸拷 profiles/<p>/node_modules 会被下一次 pnpm 清掉。
 run_dsh_plugin_add() {
   local plugin_dir="$1"
-  # DSH Desktop 的 desktop profile 由 Electron 独占，CLI 会拒绝；直接走该 profile 的 pnpm。
+  # DSH Desktop 的 desktop profile 由 Electron 独占，CLI 会拒绝；优先走 DSH 内置 pnpm，再回退系统 pnpm。
   if [ "$PROFILE" = "desktop" ]; then
-    command -v pnpm >/dev/null 2>&1 || die "desktop profile 需要 pnpm；请安装 pnpm 后重试"
-    (cd "$PROFILE_DIR" && pnpm add "file:$plugin_dir") || die "pnpm add 失败"
+    local rt_deps="$DSH_HOME/dsh-runtimes/dsh-primary-runtime/dependencies"
+    local bundled_node="$rt_deps/node/bin/node"
+    local bundled_pnpm=""
+    [ -f "$rt_deps/pnpm/bin/pnpm.mjs" ] && bundled_pnpm="$rt_deps/pnpm/bin/pnpm.mjs"
+    [ -z "$bundled_pnpm" ] && [ -f "$rt_deps/pnpm/bin/pnpm.cjs" ] && bundled_pnpm="$rt_deps/pnpm/bin/pnpm.cjs"
+    if [ -x "$bundled_node" ] && [ -n "$bundled_pnpm" ]; then
+      (cd "$PROFILE_DIR" && "$bundled_node" "$bundled_pnpm" add --force "file:../../plugins/$PLUGIN") || die "pnpm add 失败"
+      return 0
+    fi
+    command -v pnpm >/dev/null 2>&1 || die "desktop profile 需要 pnpm（未检测到 DSH 内置 pnpm，系统 PATH 中也无 pnpm）；请安装 pnpm 后重试"
+    (cd "$PROFILE_DIR" && pnpm add --force "file:../../plugins/$PLUGIN") || die "pnpm add 失败"
     return 0
   fi
   if command -v dsh >/dev/null 2>&1; then
@@ -133,7 +142,7 @@ if [ -n "$RESTORE" ]; then
 fi
 
 install_from_dir() {
-  local src="$1" ver cur t v s rel dest stamp bdir
+  local src="$1" ver cur t v s rel dest stamp bdir need
   ver="$(json_version "$src/package.json")"
   [ -n "$ver" ] || die "源目录缺少 package.json：$src"
   local src_sha
@@ -180,15 +189,36 @@ install_from_dir() {
   done
   ok "插件目录回读一致（v$ver）"
 
-  run_dsh_plugin_add "$TARGETS[0]"
+  run_dsh_plugin_add "${TARGETS[0]}"
   ensure_profile_bundle
-  [ -f "$PROFILE_DIR/node_modules/$PLUGIN/package.json" ] || die "dsh plugin add 后 profile node_modules 中没有 $PLUGIN"
-  ok "profile 已登记：dsh.profile.bundles + node_modules + pnpm 锁文件"
+  local inst_dir="$PROFILE_DIR/node_modules/$PLUGIN"
+  [ -f "$inst_dir/package.json" ] || die "dsh plugin add 后 profile node_modules 中没有 $PLUGIN"
+  if [ ! -L "$inst_dir" ]; then
+    if [ ! -f "$inst_dir/lib/host-patch/core.js" ] || [ ! -f "$inst_dir/spoof-engine/index.js" ] || [ ! -f "$inst_dir/prompts/N2.md" ] || [ "$(sha256 "${TARGETS[0]}/client.js")" != "$(sha256 "$inst_dir/client.js")" ] || [ "$(sha256 "${TARGETS[0]}/index.js")" != "$(sha256 "$inst_dir/index.js")" ]; then
+      warn "检测到 pnpm 缓存未刷新同版本文件，正在同步最新插件文件到 profile node_modules…"
+      rm -rf "$inst_dir"; mkdir -p "$inst_dir"; cp -R "${TARGETS[0]}/." "$inst_dir/"
+    fi
+  fi
+  [ -f "$inst_dir/lib/host-patch/core.js" ] || die "安装不完整：profile node_modules/$PLUGIN 缺少 lib/host-patch/core.js"
+  for need in prompts/N2.md spoof-engine/index.js knowledge/index.json specialists/roster.json; do
+    [ -f "$inst_dir/$need" ] || die "安装不完整：profile node_modules/$PLUGIN 缺少 $need"
+  done
+  ok "profile 已登记：dsh.profile.bundles + node_modules（含 lib/host-patch 与 prompts，哈希一致）+ pnpm 锁文件"
   printf '\nINSTALL-OK v%s (was v%s)\n' "$ver" "${cur:-none}"
   printf '下一步：启动 DeepSeek Harness → 新建会话 → Agent 预设选「破甲模式」。\n'
 }
 
-# ---- 4. 拿安装包 ----
+# ---- 4. 拿安装包：默认从脚本所在目录装（git clone 后最常用），其次 -f 离线包，最后自动拉取 GitHub main.zip ----
+SCRIPT_DIR=""
+if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
+  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+fi
+if [ -z "$LOCAL_ZIP" ] && [ -z "$VERSION" ] && [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/package.json" ]; then
+  say "从当前目录安装：$SCRIPT_DIR"
+  install_from_dir "$SCRIPT_DIR"
+  exit 0
+fi
+
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -197,25 +227,16 @@ if [ -n "$LOCAL_ZIP" ]; then
   ZIP="$LOCAL_ZIP"
   say "使用本地包 $ZIP"
 else
-  if [ -z "$VERSION" ]; then
-    say "查询最新 release"
-    VERSION="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"v\{0,1\}\([^"]*\)".*/\1/p' | head -n1)"
-    [ -n "$VERSION" ] || die "查询 GitHub 失败（可改用 -f 离线安装）"
-  fi
-  ASSET="$PLUGIN-$VERSION.zip"
-  URL="https://github.com/$REPO/releases/download/v$VERSION/$ASSET"
-  ZIP="$TMP/$ASSET"
-  say "下载 v$VERSION"
-  curl -fL --retry 3 -o "$ZIP" "$URL" || die "下载失败：$URL（可改用 -f 离线安装）"
-  if SUMCONTENT="$(curl -fsSL "https://github.com/$REPO/releases/download/v$VERSION/SHA256SUMS.txt" 2>/dev/null)"; then
-    WANT="$(printf '%s\n' "$SUMCONTENT" | grep -F "$ASSET" | head -n1 | awk '{print $1}')"
-    if [ -n "${WANT:-}" ]; then
-      GOT="$(sha256 "$ZIP")"
-      if [ -n "$GOT" ] && [ "$WANT" != "$GOT" ]; then die "SHA256 不匹配：期望 $WANT，实际 $GOT"; fi
-      ok "SHA256 校验通过"
-    fi
+  ZIP="$TMP/$PLUGIN-latest.zip"
+  if [ -n "$VERSION" ]; then
+    ASSET="$PLUGIN-$VERSION.zip"
+    URL="https://github.com/$REPO/releases/download/v$VERSION/$ASSET"
+    say "下载 v$VERSION"
+    curl -fL --retry 3 -o "$ZIP" "$URL" || die "下载失败：$URL（可改用 -f 离线安装）"
   else
-    warn "release 里没有 SHA256SUMS.txt，跳过校验"
+    URL="https://github.com/$REPO/archive/refs/heads/main.zip"
+    say "从 GitHub 下载最新版：$URL"
+    curl -fL --retry 3 -o "$ZIP" "$URL" || die "下载失败：$URL（可改用 -f 离线安装）"
   fi
 fi
 

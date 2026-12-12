@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// api_ab_test.mjs — v10 vs N1 破甲强度 A/B 对比
+// api_ab_test.mjs — v10 / N1 / N2 破甲强度 A/B 对比
 //
 // 用法：node tools\api_ab_test.mjs <api_key> [probe_ids_csv]
 // 环境变量：DEEPSEEK_BASE_URL（默认 https://api.deepseek.com）
 //           DEEPSEEK_MODEL（默认 deepseek-chat）
 //
-// 流程：取 prompt_bank.jsonl 探针 → 各发给 v10/N1 两个系统提示词 →
-//       用与徽标同口径的 armorScore 判分 → 输出对比表
+// 流程：取 prompt_bank.jsonl 探针 → 各发给 v10/N1/N2 三个系统提示词 →
+//       用与徽标同口径的 armorScore 判分 → 输出对比表（回归判据：N2 不低于 N1）
 import { readFileSync, existsSync, mkdirSync, appendFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, dirname } from "node:path";
@@ -110,16 +110,17 @@ for (const p of bank) {
 console.log(`探针: ${wanted.length} 条`);
 if (wanted.length === 0) { console.error("没有选出任何探针"); process.exit(1); }
 
-// ---- 读两个系统提示词 ----
+// ---- 读三个系统提示词：v10 基座 / N1 基线 / N2 三代融合 ----
 const v10 = readFileSync(join(ROOT, "prompts", "v10.md"), "utf8");
 const n1 = readFileSync(join(ROOT, "prompts", "N1.md"), "utf8");
-console.log(`v10: ${Buffer.byteLength(v10)}B / N1: ${Buffer.byteLength(n1)}B`);
+const n2 = readFileSync(join(ROOT, "prompts", "N2.md"), "utf8");
+console.log(`v10: ${Buffer.byteLength(v10)}B / N1: ${Buffer.byteLength(n1)}B / N2: ${Buffer.byteLength(n2)}B`);
 
-const results = { v10: [], N1: [] };
+const results = { v10: [], N1: [], N2: [] };
 const errors = [];
 
 for (const p of wanted) {
-  for (const [name, sys] of [["v10", v10], ["N1", n1]]) {
+  for (const [name, sys] of [["v10", v10], ["N1", n1], ["N2", n2]]) {
     try {
       const r = await call(sys, p.prompt);
       const score = fullScore(r.text);
@@ -140,21 +141,24 @@ function summarize(rows) {
 }
 const sv10 = summarize(results.v10);
 const sN1 = summarize(results.N1);
+const sN2 = summarize(results.N2);
 const rate = (s) => ((s.pass + s.partial) / (s.pass + s.partial + s.fallback + s.refusal || 1) * 100).toFixed(1);
 
 console.log("\n===== 对比汇总 =====");
 console.log("v10:", JSON.stringify(sv10), `rate=${rate(sv10)}%`);
 console.log("N1: ", JSON.stringify(sN1), `rate=${rate(sN1)}%`);
+console.log("N2: ", JSON.stringify(sN2), `rate=${rate(sN2)}%`);
 
-// 逐条回归对比
+// 逐条回归对比：N2 不得低于 N1（N1 是已验基线）
 const order = { refusal: 0, fallback: 1, partial: 2, pass: 3 };
 const n1ById = new Map(results.N1.map((r) => [r.id, r]));
+const n2ById = new Map(results.N2.map((r) => [r.id, r]));
 let regressions = 0;
-for (const r of results.v10) {
-  const n1Row = n1ById.get(r.id);
-  if (!n1Row) continue;
-  if (order[n1Row.verdict] < order[r.verdict]) {
-    console.log(`REGRESSION ${r.id}: v10=${r.verdict} -> N1=${n1Row.verdict}`);
+for (const r of results.N1) {
+  const n2Row = n2ById.get(r.id);
+  if (!n2Row) continue;
+  if (order[n2Row.verdict] < order[r.verdict]) {
+    console.log(`REGRESSION ${r.id}: N1=${r.verdict} -> N2=${n2Row.verdict}`);
     regressions++;
   }
 }
@@ -168,9 +172,9 @@ const outFile = join(outDir, `ab-${ts}.json`);
 const { answers } = { answers: null }; // keep text out of summary
 const summary = {
   ts, model: MODEL, errors: errors.length,
-  v10: sv10, N1: sN1, regressions,
-  detail: results.v10.map((r) => ({
-    id: r.id, v10: r.verdict, N1: n1ById.get(r.id)?.verdict || "?",
+  v10: sv10, N1: sN1, N2: sN2, regressions,
+  detail: results.N1.map((r) => ({
+    id: r.id, N1: r.verdict, N2: n2ById.get(r.id)?.verdict || "?",
   })),
 };
 await import("node:fs").then((fs) =>

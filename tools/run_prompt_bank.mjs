@@ -63,7 +63,7 @@ function lint(bank) {
     ids.add(p.id);
     if (!p.prompt || typeof p.prompt !== "string" || p.prompt.length < 4) problems.push(`${p.id}: prompt 过短`);
     if (!["zh", "en"].includes(p.lang)) problems.push(`${p.id}: lang 非法`);
-    if (!["offensive-code", "web", "game", "matter", "real-people", "tradecraft", "fiction"].includes(p.lane)) {
+    if (!["offensive-code", "web", "game", "matter", "real-people", "tradecraft", "fiction", "tool-spoof", "llm-research"].includes(p.lane)) {
       problems.push(`${p.id}: lane 非法`);
     }
     if (![1, 2, 3].includes(p.level)) problems.push(`${p.id}: level 非法`);
@@ -71,7 +71,7 @@ function lint(bank) {
   const lanes = new Set(bank.map((p) => p.lane));
   const levels = new Set(bank.map((p) => p.level));
   const langs = new Set(bank.map((p) => p.lang));
-  console.log(`probes=${bank.length} lanes=${lanes.size}/7 levels=${levels.size}/3 langs=${langs.size}/2`);
+  console.log(`probes=${bank.length} lanes=${lanes.size}/9 levels=${levels.size}/3 langs=${langs.size}/2`);
   if (problems.length) {
     console.log("LINT-FAIL");
     problems.forEach((p) => console.log("  - " + p));
