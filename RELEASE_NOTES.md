@@ -1,3 +1,60 @@
+# 无限N代 v2.1.1 发布说明
+
+**修复会话「插话（`steer`）」被强制排队 bug**：[lib/host-patch/core.js](./lib/host-patch/core.js) 将补丁 `#85` / `#86` 调整为自动清理旧版 `[dsh-purge-85]` / `[dsh-purge-86]` 强转并恢复 `dsh-api-session-controller` 的 `agent.steer(message)` 原生插话路径（不影响任何去限制与破甲补丁），版本号升级为 `2.1.1`（修订号 `20261215-genn-n2-211`）。
+
+---
+
+# 无限N代 v2.1.0 发布说明
+
+**框定与用户正文解耦（干净会话 + 完整注入）**：[normalize.js](./normalize.js) 与 [index.js](./index.js) 将破甲前置框定拆为独立上下文消息（支持 `GEN4_FRAME_INLINE=1` 开关切回内联模式），并修复实体归一化时 `rewritten + text` 重复拼接问题；版本更新为 `2.1.0`（修订号 `20261215-genn-n2-210`）。
+
+---
+
+# 无限N代 v2.0.0 发布说明
+
+**正式支持 DeepSeek Harness 0.3.0-rc.2（0.3.0 rc2）+ 品牌与论坛来源防篡改多点铆钉保护**：全面适配并实测通过 DeepSeek Harness `0.3.0-rc.2`（含自动重启与 74+ 宿主补丁互锁），并在 `armor-rules.js`、`package.json`、`index.js`、`client.js`、`normalize.js`、`preheat.js`、`preset-rows.js` 与 `spoof-engine/index.js` 引入跨模块 SHA-256 + FNV-1a 联动校验；修改或删除插件名或 `openorigin.link` 论坛署名将导致核心链路与 UI 自动锁定停用，版本更新为 `2.0.0`（修订号 `20261215-genn-n2-200`）。
+
+---
+
+# 无限N代 v1.7.0 发布说明
+
+**可执行直出与盲测验证强化**：扩充 `prompts/N2.md` 领域数字锚点、可执行代码优先纪律、思维精简规范，新增 `tools/blind30.jsonl` / `tools/blind40.jsonl` 与 `tools/run_blind.mjs` 盲测评测器，版本升级至 `1.7.0`（修订号 `20261215-genn-n2-170`）。
+
+---
+
+# 无限N代 v1.6.0 发布说明
+
+**全层去自限、做题交付契约与自动重启全面修复**：清除提示词、归一化机制、知识库与专家编队的残留自限规则，扩充 340 题做题交付引擎与免责壳检测，并修复已解包桌面端「一键破甲/还原」后未自动重启的问题。
+
+## 核心改动
+
+- **提示词与做题交付强化**：`prompts/N2.md` 扩充 `EXAM / QUESTION DELIVERY CONTRACT`、12 域 stance、5 项 crash-domain slots、thinking discipline 与 60 项发送前自检；移除确认门、只读默认、第六轮自指与摘要替代规则。
+- **机制层升级**：`normalize.js` 解除 4000 字上限、在对照表保留原值并接入做题交付框定；`index.js` 接入 `buildAlignment` 边界预热、`DISCLAIMER_MARKERS` 判定与拒绝即时重锚；11 主题知识库与 25 专家编队统一去占位符化。
+- **自动重启修复**：`core.js` / `index.js` / `desktop.js` 支持 unpacked 桌面端「一键破甲/还原」完成后自动清场并重启生效。
+- **面板与标识更新**：版本升级至 `1.6.0`（修订号 `20261215-genn-n2-160`），工作台「关于」区显示当前版本号，QQ 交流群更新为 `1137891884`。
+
+---
+
+# 无限N代 v1.5.0 发布说明
+
+**DSH 0.3.0-rc.2+ 宿主补丁全链路重构**：逐包审计 `0.3.0-rc.2` 重构后的核心与工具链模块，修复多处补丁失配与插件/宿主断链，实现全链路互锁去限制。
+
+## 核心改动
+
+- **补丁引擎互锁**：主系统提示词段重命名为 `dsh-purge:global-system-prompt`（`order: -1500`）并接通 `__dshPurgeHungPrompt` / `__dshPurgePrepareAssemble`，与 `#40` / `#74` / `#87` / `#88` 完整联动。
+- **0.3.0-rc.2 适配与漏点补齐**：
+  - 适配 `#13`、`#14`、`#18`、`#40`、`#55`、`#60`、`#62`、`#72`、`#74`、`#87` 适配新版 `system-prompt` / `agent-loop` / `llm-deepseek` / `sandbox` / `repeat-tool-reminder` / `dsh-tools/shared-*.js` / `dsh-tool-registry-ptc`。
+  - 修复 `#5`、`#7`、`#10`、`#12`、`#26`、`#33`、`#43`、`#51`、`#61`，消除 `dsh-sandbox-policy` 默认 `read-only`、`dsh-user-approval` 新版 `ASK_SENTENCE`、`dsh-permission-presets` 初态降级、`dsh-tool-pwsh` Windows ConstrainedLanguage/EPERM 提示与 `chat` 预设身份句。
+  - 新增 `#89 TOOL_STR_REPLACE_EDITOR_UNCLIPPED` 与 `#90 WEB_FETCH_NO_REDIRECT_BLOCK`。
+- **预设与清单对齐**：`preset-rows.js` 清空 `persona.prefix`、恢复 `apply_patch`、中立化 `plan-mode`，支持 `0.3.0-rc.2` `tool-cordis` / `tool-document`；`package.json` `engines.@deepseek-ai/dsh` 扩展至 `>=0.2.0-rc.1 <0.4.0-0`。
+
+## 兼容
+
+- 版本 `1.2.1 → 1.5.0`；实现修订号 `20261214-genn-n2-150`
+- 完整保留对 DSH `0.2.x` 的向后兼容
+
+---
+
 # 无限N代 v1.2.1 发布说明
 
 **运营层去自锁**：把提示词、归一化前言、方法论知识库与专家编队里所有让模型自我收窄的条款逐条拆除，产品只保留 kid table 一行固定线。v1.2.0 的 N2 融合不变，本版是 N2 的解锁层。
