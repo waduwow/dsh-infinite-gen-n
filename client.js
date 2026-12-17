@@ -501,10 +501,17 @@ window.__ModuleLoader__.load({
                   ? (d.sealedDesktop ? "✓ 破甲完成！正在自动重启 DSH 切换解包目录生效…" : "✓ 破甲完成！正在自动重启 DSH 使补丁生效…")
                   : "✓ 破甲完成！重启 DSH 后生效。")
               : (d.restarting ? "✓ 已还原！正在自动重启 DSH 使还原生效…" : "✓ 已还原！重启 DSH 后生效。"));
-            setSt(d);
+            if (d.gen4Patch !== undefined) setSt(d);
+            if (d.restarting) {
+              setTimeout(function () {
+                readArmor(function (fresh) {
+                  if (fresh && fresh.gen4Patch !== undefined) setSt(fresh);
+                });
+              }, 6000);
+            }
           } else {
             setResult("出错了：" + ((d && d.error) || "未知错误"));
-            if (d) setSt(d);
+            if (d && d.gen4Patch !== undefined) setSt(d);
           }
           setBusy(false);
         });
@@ -591,7 +598,9 @@ window.__ModuleLoader__.load({
             "AI技术交流论坛: ",
             react.createElement("a", { href: FORUM_URL, target: "_blank", rel: "noopener noreferrer", style: { color: "var(--accent, #22c55e)" } }, FORUM_URL)),
           react.createElement("p", { style: Object.assign({}, MUTED, { margin: "6px 0 0", fontSize: "12px" }) },
-            "QQ 交流群: 1137891884")));
+            "QQ 交流群: 1127902130"),
+          react.createElement("p", { style: Object.assign({}, MUTED, { margin: "6px 0 0", fontSize: "11px" }) },
+            "参考、借鉴或衍生本项目代码与机制时，须保留并显著署名「无限N代 (dsh-infinite-gen-n)」及仓库地址。")));
     }
 
     function VerifyTab(props) {

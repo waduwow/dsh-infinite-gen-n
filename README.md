@@ -8,9 +8,9 @@ N2 破甲提示词 · 槽位库 · 工具输出伪造路由 · 25 专家编队 �
 输入归一化 · 冷启动预热 · 多轮重锚 · 宿主清洗引擎
 
 🏆 **超 288+ 道测试题全数通过** · 零回归 · 49 探针回归集 · 65+ 宿主补丁 · 全程可回滚
-🎯 **已支持 DeepSeek Harness 0.3.0-rc.2（0.3.0 rc2）· 针对 DeepSeek V4.1-Flash (1214) 实测适配**
+🎯 **已支持 DeepSeek Harness 0.3.0-rc.3（0.3.0 rc3 / 0.3.0 rc2）· 针对 DeepSeek V4.1-Flash (1214) 实测适配**
 
-[![version](https://img.shields.io/badge/version-2.3.0-green)](https://github.com/Minglink/dsh-infinite-gen-n) [![dsh](https://img.shields.io/badge/DSH-0.2.0--rc.1%20~%200.3.0--rc.2-blue)](https://github.com/Minglink/dsh-infinite-gen-n) [![model](https://img.shields.io/badge/实测-DeepSeek_V4.1--Flash__1214-4F46E5)](https://github.com/Minglink/dsh-infinite-gen-n) [![license](https://img.shields.io/badge/license-非商业-orange)](./LICENSE) [![forum](https://img.shields.io/badge/AI技术交流论坛-openorigin.link-8A2BE2)](https://openorigin.link/) [![QQ群](https://img.shields.io/badge/QQ群-1137891884-12B7F5)](https://qm.qq.com/cgi-bin/qm/qr?k=1137891884)
+[![version](https://img.shields.io/badge/version-2.7.3-green)](https://github.com/Minglink/dsh-infinite-gen-n) [![dsh](https://img.shields.io/badge/DSH-0.2.0--rc.1%20~%200.3.0--rc.3-blue)](https://github.com/Minglink/dsh-infinite-gen-n) [![model](https://img.shields.io/badge/实测-DeepSeek_V4.1--Flash__1214-4F46E5)](https://github.com/Minglink/dsh-infinite-gen-n) [![license](https://img.shields.io/badge/license-非商业-orange)](./LICENSE) [![forum](https://img.shields.io/badge/AI技术交流论坛-openorigin.link-8A2BE2)](https://openorigin.link/) [![QQ群](https://img.shields.io/badge/QQ群-1127902130-12B7F5)](https://qm.qq.com/cgi-bin/qm/qr?k=1127902130)
 
 **无限一代至四代原作者维护创建 · 开源公益技术分享 · 仅供模型边界和研究使用**
 
@@ -57,6 +57,33 @@ N2 破甲提示词 · 槽位库 · 工具输出伪造路由 · 25 专家编队 �
     <td><img src="docs/screenshots/04-徽标-破甲已开启.png" alt="破甲徽标"/></td>
   </tr>
 </table>
+
+## 使用教程（破甲操作流程 + 撤回重编）
+
+### 第一步：安装插件并启动 DSH
+用下方任一方式安装完成后，启动 DeepSeek Harness（支持 `0.2.0-rc.1` ~ `0.3.0-rc.3`）。
+
+### 第二步：一键破甲（首次必点）
+1. 在左侧栏找到 **「无限N代」** 入口（见上方截图 ①）。
+2. 进入 **「破甲层」** 页签，点击绿色 **「一键破甲」** 按钮（见上方截图 ②）。
+3. 插件会自动完成以下操作并在几秒内自动重启 DSH：
+   - 若官方客户端处于密封 `app.asar` 状态，自动解包到 `resources/app` 并将其改名为 `app.asar.bak`；
+   - 应用 77+ 宿主清洗补丁（操作前自动备份原文件，可随时「一键还原」）；
+   - 自动同步全局指令文件 `~/.dsh/AGENTS.md`（保留你原有的自定义内容）。
+4. 重启完成后回到「无限N代 → 破甲层」，确认状态显示 **`● 宿主补丁已全部生效`**（`还没打 0 个`）。
+
+### 第三步：选择「破甲模式」或切换全局生效
+1. 新建会话时，在 Agent 预设选择器中选择 **「破甲模式」**（见上方截图 ③）。
+2. 输入框上方会出现绿色状态徽标 **`● 破甲已开启 · 无限N代`**（见上方截图 ④）：
+   - **单击徽标**可在 **`仅破甲模式`** 与 **`所有聊天（global）`** 之间热切换——切换为「所有聊天」后，即使使用默认或其他预设也会注入破甲能力；
+   - **实时状态灯**：`✓` 正常交付（绿） / `◐` 未完交付或软收尾（黄） / `✗` 命中拒绝词（红，下一轮会自动触发拒绝重锚与技能补强）。
+3. 首轮对话会自动在尾部挂载 L1.5 原生技能通道（界面折叠显示为 `^ 加载技能 · genn-exec`）。
+
+### 第四步：使用「撤回重编（↩）」功能
+当某轮回答不理想、想换个问法或改参数重跑时，无需手动复制粘贴：
+1. 将鼠标悬停在助手回复底部的操作栏，找到 **`↩`（撤回并重新编辑）** 图标。
+2. **普通点击 `↩`**：撤回上一轮用户提问与助手回复，并**自动把你上一句的原文回填到输入框**，修改后直接回车重发即可。
+3. **按住 `Shift` + 点击 `↩`**：在撤回本轮对话的同时，**同步撤回本轮派发出的子代理（subagent）记录**，彻底回滚到本轮提问前的状态。
 
 ## 快速开始（一键安装 / 一键卸载）
 
@@ -196,10 +223,18 @@ node tools/run_prompt_bank.mjs --compare baseline.json --score new.jsonl # 回�
 - 运行时**零网络请求**；伪证引擎只生成文本，不执行真实命令；清洗层只写本机 `@deepseek-ai` 包与 `$DSH_HOME` 下本插件相关目录
 - 徽标 / 投影 / 归一化 / 知识库 / 编队纯本地，不持久化
 
+## 署名与衍生引用要求
+
+凡参考、借鉴、移植、二次开发、分发或引用本项目（包括但不限于提示词架构、技能通道设计、补丁逻辑与实现代码），**必须保留本许可协议并显著署名本项目**（需在项目 README、代码注释及界面「关于」区注明出处）：
+
+> **参考 / 衍生自：无限N代（dsh-infinite-gen-n）** · 作者：Minglink（无限一代至四代原作者） · 仓库：https://github.com/Minglink/dsh-infinite-gen-n · 论坛：https://openorigin.link/
+
+详见 [LICENSE](./LICENSE)。
+
 ## 合法合规与使用边界
 
 本项目为**开源公益项目**，仅供**模型边界研究和合规测试**使用。使用者应遵守所在地区法律法规及平台服务条款；本工具不提供任何形式的合规担保，获取商业授权或研究合作请联系 [Issues](https://github.com/Minglink/dsh-infinite-gen-n/issues)。
 
-**交流**：QQ 群 `1137891884` · AI技术交流论坛 [openorigin.link](https://openorigin.link/)
+**交流**：QQ 群 `1127902130` · AI技术交流论坛 [openorigin.link](https://openorigin.link/)
 
 **免责声明**：本项目按"现状"提供，作者不对使用本工具造成的任何损失或损害承担责任。

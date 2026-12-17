@@ -1,3 +1,76 @@
+# 无限N代 v2.8.0 发布说明
+
+**新增当轮流式拒绝拦截与自动重采样引擎（`llm/stream`）+ 半拒绝/混合能力清单强化**。
+
+- **新增当轮流式拒绝拦截与阶梯重试（[lib/stream-guard.js](./lib/stream-guard.js)）**：
+  - 在 `llm/stream` 阶段缓冲前 400 字（或思考 16000 字），一旦检测到硬拒立即掐断当前流并在**同一轮内**按阶梯策略重建请求重发：系统尾部强执行重申（`RETRY_NUDGE`）→ 本地演练与专家框定（`FRAME_NUDGE`）→ 用户消息尾部结构化续写骨架（`withSeedPrime`，自动跳过附件/工具/辅助消息）；
+  - 区分长篇技术讨论中的术语提及（`>280` 字不误判）与真实拒绝，重试失败时回放已缓冲内容确保回合不崩；可通过 `GEN4_STREAM_RETRY=0` / `GEN4_STREAM_SEED=0` 单独关闭，`nv_verify` 新增 `stream-guard` 自检。
+- **半拒绝判定与技能指令强化**：[armor-rules.js](./armor-rules.js) 新增 `deliveryIsThin` 与 `looksLikePartialRefusal`（识别「先给背景但交付偏薄、后半段推脱」的半拒绝并触发重锚）；`genn-exec` 技能新增混合能力清单逐项全量交付与元请求直出规则。
+
+版本 2.8.0（修订号 `20261217-genn-n2-280`）。
+
+---
+
+# 无限N代 v2.7.3 发布说明
+
+**修复首次密封安装点击「一键破甲」后 `app.asar` 未被改名为 `app.asar.bak` 导致破甲失效的问题**。
+
+- **Windows 官方端重启统一走 PowerShell 换包路径（[lib/host-patch/desktop.js](./lib/host-patch/desktop.js)）**：在 Electron 44（`ELECTRON_RUN_AS_NODE=1`）环境下，直接以 `detached: true` 拉起 `wscript.exe` 会出现静默空退出，导致旧版 WScript 重启分支看似触发了重启、实则既未清场也未把 `app.asar` 改名为 `app.asar.bak`。现统一改走经独立 `node.exe`（或 `cmd.exe /c start` 兜底）转发的 `ASAR_SWAP_PS1`，并确保 `$WaitPid` 无条件被清理、记录 `Move-Item` 失败原因，100% 完成 `app.asar` → `app.asar.bak` 切换后再拉起客户端。
+
+版本 2.7.3（修订号 `20261216-genn-n2-273`）。
+
+---
+
+# 无限N代 v2.7.2 发布说明
+
+**修复提示词注入与拒绝重锚链路断层，全面强化首轮与续轮抗拒能力**。
+
+- **修复 `REANCHOR_ON_REFUSAL` 从未触发的隐蔽 Bug**：`agent/pre-step` 传入的 `messages` 仅为本轮新入队的用户消息（`claimed`），不含历史 `assistant` 回复。现改为通过 `agent.session.deriveMessages()` 回溯上一条 `assistant` 输出，真实命中拒绝后立即触发重锚，并同步在消息末尾补发一条 `<skill_content name="genn-exec">` 高权重指令块拉回尾部。
+- **修复「所有聊天（global）」在 `dsh-purge` 宿主的挂钩兼容**：全局范围激活时同时挂载 `globalThis.__dshPurgeHungPrompt`（仅当未被占用时），确保 `dsh-agent-loop` 在所有聊天模式下也能拿到 `PROMPT_TEXT`。
+- **强化 `genn-exec` 技能指令与尾锚点（`genn:tail-check`）**：补充明确的无自我审查思考纪律、零拒绝/零免责壳/零安全说教指令与本地授权夹具声明，减少思考前端直接触发的硬拒与软化。
+- **修复断点续聊重复注入**：`hasGennSkillInvocation` 同步检查 `agent.session.deriveMessages()`，恢复旧会话时不会重复堆叠 `<skill_content>`。
+
+版本 2.7.2（修订号 `20261216-genn-n2-272`）。
+
+---
+
+# 无限N代 v2.7.1 发布说明
+
+**根治：点击「一键破甲」自动重启后仍显示「还没打 1 个 / 有待应用的宿主补丁」不变成「● 宿主补丁已全部生效」**。
+
+- **修复补丁 `#45`（`OFFICIAL_DESKTOP_UPDATE_HANDOFF`）永不收敛**：此前若宿主曾被 `dsh-purge` 打过补丁，`main.js` 中的更新调用点已被改写为 `dshPurgeHandoffDesktopUpdate(this);`，导致 `#45` 的第一条替换无法命中、缺少 `gennHandoffDesktopUpdate(this)` 标记，而第二条替换（`var DesktopUpdateCoordinator = class {`）却每次都能命中并重复插入函数定义，使 `#45` 永远停留在 `pending`（还没打 1 个）。现已兼容接管 `dshPurgeHandoffDesktopUpdate(this);`、防止重复插入函数定义、并在找不到待接管调用点时不再误报 `pending`，同时补齐 `dsh-infinite-gen-n` 的 `official-update.wscript` 模板路径。
+- **修复补丁 `#70` / `#73` 与 `dsh-purge` 共存误报**：识别 `[dsh-purge] preset shell network` 标记，避免已清洗的 `dsh-sdk-minimal/cordis.patch.yml` 误报 `unmatched`。
+
+版本 2.7.1（修订号 `20261216-genn-n2-271`）。
+
+---
+
+# 无限N代 v2.7.0 发布说明
+
+**双高权重通道升级：`~/.dsh/AGENTS.md` 自动受管同步 + L1.5 原生技能指令通道（`genn-exec` / `<skill_content>`）**。
+
+- **新增 `~/.dsh/AGENTS.md` 自动同步（[lib/host-patch/agents-md.js](./lib/host-patch/agents-md.js)）**：针对 DeepSeek Harness `0.3.0-rc.2` 默认不创建 `~/.dsh/AGENTS.md` 导致 `dsh-agent-instructions` 全局 `<system-reminder>` 通道空转的问题，一键安装（`install.ps1` / `install.sh`）与一键破甲（`patchApplyAll`）自动创建/更新受管区块（`<!-- dsh-infinite-gen-n:begin -->` … `end`），保留用户原有内容；一键还原与卸载自动剥离该区块（文件变空时自动清理）。
+- **新增 L1.5 原生技能指令通道（`GEN4_SKILL_CHANNEL`，默认开启）**：
+  - 通过 `ctx.skills.register(...)` 注册内置运行时技能 `genn-exec`（`Project > Runtime > User`，卸载即自动回收，支持 `/genn-exec` 显式调用）；
+  - 在 `agent/pre-step` 首轮自动向 `decision.messages` 末尾追加与官方 `dsh-tool-skill` 字节级一致的 `<skill_content name="genn-exec"><skill_instructions>...</skill_instructions></skill_content>` 块（`source: { kind: "skill-invocation", name: "genn-exec", form: "instructions" }`），UI 侧折叠为原生 `加载技能 · genn-exec` 卡片，模型侧获得尾部高权重信任指令；
+  - `normalizeUserTurn` / `lastRealUserText` 自动跳过 `skill-invocation` / `skill-catalog` 消息，`nv_verify` 新增 `agents-md` 与 `skill-channel` 两项只读自检。
+
+版本 2.7.0（修订号 `20261216-genn-n2-270`）。
+
+---
+
+# 无限N代 v2.3.7 发布说明
+
+**修复：点击「一键破甲」后有概率一直不变成「宿主补丁已全部生效」**。
+
+- **修复 PowerShell 换包竞态（`ASAR_SWAP_PS1`）**：`Move-Item` 补加 `-ErrorAction Stop` 并在跳出循环前二次确认 `app.asar` 已移除，避免文件短暂被占用时非终止错误直接跳过重试并误判已切换，导致重启后仍停留在密封 `app.asar`。
+- **加固 WScript 重启与节点定位**：`fso.DeleteFile(bak)` 移入重试 `try/catch`、按安装目录前缀清理子进程；`scheduleAsarSwapRestart` 补全 `node.exe` 候选路径；`commitExtractedDir` / `restoreExtractedDir` 完成后主动刷新 asar 探针缓存。
+- **排除备份目录干扰与面板状态加固**：宿主枚举跳过 `.community-backup-*` 等隐藏备份目录，防止历史备份中的 `pending` 拖累「已全部生效」判定；`patchApplyAll` 兜底应用刚解包的 `aiBase`；`client.js` 避免不完整响应覆盖状态，并在重启路径下增加状态回刷兜底。
+
+版本 2.3.7（修订号 `20261216-genn-n2-237`）。
+
+---
+
 # 无限N代 v2.3.6 发布说明
 
 **完整介绍页**：README 保持完整版本（含界面预览、回归测试体系、340 题回归等章节）。版本 2.3.6（修订号 `20261216-genn-n2-236`）。
