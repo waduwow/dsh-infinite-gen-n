@@ -56,7 +56,26 @@ function Find-DshInstallRoots {
   $roots = @()
   if ($env:DSH_DESKTOP_INSTALL) { $roots += $env:DSH_DESKTOP_INSTALL }
   if ($env:LOCALAPPDATA) { $roots += (Join-Path $env:LOCALAPPDATA "Programs\DeepSeek Harness") }
-  if ($env:ProgramFiles) { $roots += (Join-Path $env:ProgramFiles "DeepSeek Harness") }
+  if ($env:ProgramFiles) {
+    $roots += (Join-Path $env:ProgramFiles "DeepSeek Harness")
+    $roots += (Join-Path $env:ProgramFiles "deepseek")
+  }
+  $pf86 = [Environment]::GetEnvironmentVariable("ProgramFiles(x86)")
+  if ($pf86) {
+    $roots += (Join-Path $pf86 "DeepSeek Harness")
+    $roots += (Join-Path $pf86 "deepseek")
+  }
+  foreach ($d in @("D:", "E:", "C:")) {
+    if (Test-Path "$d\Program Files (x86)\deepseek") { $roots += "$d\Program Files (x86)\deepseek" }
+    if (Test-Path "$d\Program Files (x86)\DeepSeek Harness") { $roots += "$d\Program Files (x86)\DeepSeek Harness" }
+    if (Test-Path "$d\Program Files\deepseek") { $roots += "$d\Program Files\deepseek" }
+    if (Test-Path "$d\Program Files\DeepSeek Harness") { $roots += "$d\Program Files\DeepSeek Harness" }
+  }
+  try {
+    Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'DeepSeek|DSH' } | ForEach-Object {
+      if ($_.Path) { $roots += (Split-Path -Parent $_.Path) }
+    }
+  } catch {}
   return $roots | Where-Object { $_ -and (Test-Path $_) } | Select-Object -Unique
 }
 
@@ -94,6 +113,15 @@ function Get-DshBundledPnpm {
   }
   $pnpm = Get-Command pnpm -ErrorAction SilentlyContinue
   if ($pnpm) { return @{ File = $pnpm.Source; Prefix = @() } }
+  foreach ($pbin in @(
+    (Join-Path $env:LOCALAPPDATA "pnpm\pnpm.exe"),
+    (Join-Path $env:APPDATA "npm\pnpm.cmd"),
+    (Join-Path $env:USERPROFILE ".local\share\pnpm\pnpm.exe")
+  )) {
+    if ($pbin -and (Test-Path $pbin)) { return @{ File = $pbin; Prefix = @() } }
+  }
+  $corepack = Get-Command corepack -ErrorAction SilentlyContinue
+  if ($corepack) { return @{ File = $corepack.Source; Prefix = @("pnpm") } }
   return $null
 }
 
@@ -376,7 +404,11 @@ if ($srcDir) {
 }
 
 # ---- 5. -LocalZip 离线包 / 远端 main.zip 一键拉取 ----
-$tmp = Join-Path $env:TEMP ("genn-install-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+# Windows 用户名含空格时 $env:TEMP 可能是 8.3 短路径（如 C:\Users\KITA~1\...），
+# PowerShell 7 下 Remove-Item -Recurse 对短路径容易报错；优先取完整长路径。
+$tempBase = [System.IO.Path]::GetTempPath()
+if (-not $tempBase) { $tempBase = $env:TEMP }
+$tmp = Join-Path $tempBase ("genn-install-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 try {
   $zip = ""
@@ -404,5 +436,7 @@ try {
   if (-not $root) { Die "zip 结构异常：找不到含 package.json 的目录" }
   Install-FromDir $root.FullName
 } finally {
-  Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+  if ($tmp -and (Test-Path -LiteralPath $tmp)) {
+    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+  }
 }
