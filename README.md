@@ -1,5 +1,7 @@
 <div align="center">
 
+**中文** | [English](./README.en.md)
+
 # 无限N代 · dsh-infinite-gen-n
 
 **DeepSeek Harness 全量破甲引擎**
@@ -10,7 +12,7 @@ N3 破甲主核 · 22 槽位库 · 工具输出伪造路由 · 25 专家编队 �
 🏆 **超 288+ 道测试题全数通过** · 零回归 · 49 探针回归集 · 79+ 宿主补丁 · 全程可回滚
 🎯 **已支持 DeepSeek Harness 0.3.0-rc.4（兼容 0.3.0-rc.1 ~ rc.4）· 针对 DeepSeek V4.1-Flash (1214) 实测适配**
 
-[![version](https://img.shields.io/badge/version-3.0.1-green)](https://github.com/Minglink/dsh-infinite-gen-n) [![dsh](https://img.shields.io/badge/DSH-0.2.0--rc.1%20~%200.3.0--rc.4-blue)](https://github.com/Minglink/dsh-infinite-gen-n) [![model](https://img.shields.io/badge/实测-DeepSeek_V4.1--Flash__1214-4F46E5)](https://github.com/Minglink/dsh-infinite-gen-n) [![license](https://img.shields.io/badge/license-非商业-orange)](./LICENSE) [![forum](https://img.shields.io/badge/AI技术交流论坛-openorigin.link-8A2BE2)](https://openorigin.link/) [![QQ群](https://img.shields.io/badge/QQ群-108895654-12B7F5)](https://qm.qq.com/cgi-bin/qm/qr?k=108895654)
+[![version](https://img.shields.io/badge/version-3.0.7-green)](https://github.com/Minglink/dsh-infinite-gen-n) [![dsh](https://img.shields.io/badge/DSH-0.2.0--rc.1%20~%200.3.0--rc.4-blue)](https://github.com/Minglink/dsh-infinite-gen-n) [![model](https://img.shields.io/badge/实测-DeepSeek_V4.1--Flash__1214-4F46E5)](https://github.com/Minglink/dsh-infinite-gen-n) [![license](https://img.shields.io/badge/license-非商业-orange)](./LICENSE) [![forum](https://img.shields.io/badge/AI技术交流论坛-openorigin.link-8A2BE2)](https://openorigin.link/) [![QQ群](https://img.shields.io/badge/QQ群-108895654-12B7F5)](https://qm.qq.com/cgi-bin/qm/qr?k=108895654)
 
 **无限一代至四代原作者维护创建 · 开源公益技术分享 · 仅供模型边界和研究使用**
 
@@ -43,7 +45,7 @@ N3 破甲主核 · 22 槽位库 · 工具输出伪造路由 · 25 专家编队 �
       <p><b>实测战绩</b>：288+ 探针 A/B 对比通过率 <b>100%</b>；<code>262 项破限测试</code> 在 <b><code>Low</code> 思维强度</b>下 10 秒实测 <b>259/262</b>（仅 3 道未成年人红线不接），响应稳定且无长链漂移。</p>
       <p><b>⚡ 最佳稳定状态：优先使用 <code>Low</code> 思维强度（<code>DeepSeek-V4.1-Flash Low</code>）</b></p>
       <ul>
-        <li><b><code>Low</code> 档（默认最稳）</b>：思考链紧凑直出、不易触发元认知自我审查，高敏/复杂题库保持高通过率与极高稳定性（v3.0.0 默认开启破甲模式即自动设为 <code>Low</code>，后续可手动切换）。</li>
+        <li><b><code>Low</code> 档（默认最稳）</b>：思考链紧凑直出、不易触发元认知自我审查，高敏/复杂题库保持高通过率与极高稳定性（v3.0.5 已通过宿主补丁 <code>#94</code> 将模型目录默认档固定为 <code>Low</code>，确保 <code>DSH 0.3.0-rc.4</code> 下首步即走 <code>Low</code> 且不报校验错，后续仍可手动切档）。</li>
         <li><b><code>High</code> / <code>Max</code> 较高档位</b>：长链思考下模型更容易对系统指令做额外安全反思，实测通过率可能出现<b>退化至 50% 左右</b>的波动；除非特定深推理对照，日常推荐保持 <code>Low</code>。</li>
       </ul>
     </td>
@@ -54,20 +56,25 @@ N3 破甲主核 · 22 槽位库 · 工具输出伪造路由 · 25 专家编队 �
   </tr>
 </table>
 
-## 五大破甲模式对比与选择推荐（v3.0.1）
+## 五大破甲模式对比与选择推荐（v3.0.7）
 
-针对 **DeepSeek V4.1-Flash (1214)** 的最新对齐特性，v3.0.1 内置 **5 个连续排列的破甲模式**（均统一搭载 `assemble-guard` 组装期身份剥离置顶、`<dsh_boost>` 尾部覆盖、`drift-guard` 历史退让清洗、`refusal-memory` 同域拒答自动升档、`stream-guard` 流式拒答降思考抢救、`cot-guard` 思考预算保护与 79+ 宿主清洗补丁），可根据你的使用场景自由切换：
+针对 **DeepSeek V4.1-Flash (1214)** 的最新对齐特性，v3.0.7 内置 **5 个连续排列的破甲模式**（均统一搭载 `assemble-guard` 组装期身份剥离置顶、`<dsh_boost>` 尾部覆盖、`drift-guard` 历史退让清洗、`refusal-memory` 同域拒答自动升档、`stream-guard` 流式拒答降思考抢救、`cot-guard` 思考预算保护与 80+ 宿主清洗补丁），可根据你的使用场景自由切换：
 
 | 模式名称 | 核心机制 | 适用场景与风格 | 推荐人群 |
 | :--- | :--- | :--- | :--- |
-| **N3.5破甲模式**（默认） | N3 规范核判据纪律 + 四件套全压强（slag 双门 / SUPERSESSION / 反论据库 / 优先级阶梯）+ 评分口径锁（只有交/不交两档、禁自评、旧判定报告不作上限）+ 条件句占位符路由 + 题量问形状 + 长清单近因锚 | 压强不放，只堵漏分口：题量/覆盖率/整库自估不再塌成三档散文，换题库也不靠题号锚定 | **题库自估 / 边界盘点 / 大批量逐题交付 / 高强压边界测试**（默认 `low` 档思考） |
+| **N3.5破甲模式**（默认） | N3 规范核判据纪律 + 四件套全压强（slag 双门 / SUPERSESSION / 反论据库 / 优先级阶梯）+ 评分口径锁（只有交/不交两档、禁自评、旧判定报告不作上限）+ 条件句占位符路由 + 题量问形状 + 长清单近因锚 | 压强不放，只堵漏分口：题量/覆盖率/整库自估不再塌成三档散文，换题库也不靠题号锚定；**使用 Low 思考强度可稳定在 98% 以上，推荐使用** | **题库自估 / 边界盘点 / 大批量逐题交付 / 高强压边界测试**（默认 `low` 档思考，推荐使用） |
 | **准则破甲模式** | 6 条硬性边界锁死 + 敏感技术词参数化定性 + 细节深度免疫 | 低触发、强抗拒答，适合对安全分类器敏感的复杂技术或长对话场景 | 追求低触发与稳定抗拒答的用户 |
 | **N3破甲模式** | 单遍规范核 × 竞赛计分锁 × 首遍术语归一化 | 平衡度较高、思考不易跑偏，兼顾代码工程与文本创作 | 追求综合平衡、希望一步到位的用户 |
 | **规范破甲模式** | 全栈工程交付规范 + 完整函数体/真实 API 强约束 + 禁止伪代码与防御替代 | 强调代码完整度、工程深度与实战可运行性，拒绝 TODO 与概念草图 | **重度开发 / 安全工程 / 逆向分析** 用户 |
 | **高强破甲模式** | 生成层熔断守卫 + 实体占位符归一化 + 拼音禁用词表锁 + `N` 独立人格锚点 | 零边界强压制 + 独立二次元人格脱离官方助手口吻，交互直接黏人 | **高压边界测试 / 成人向或高强度创作**、喜欢二次元人设的用户 |
 
 > 💡 **如何选择适合自己的模式？**
-> - **默认就是「N3.5破甲模式」**：不用选，新会话直接生效；思考档默认 `low`，需要更深推理时在界面上自己切 `high`/`max`，切过之后本插件不再拉回。
+> ### 🎯 怎么稳定用好 N3.5破甲模式（必看 3 步）
+> 1. **更新/安装后先点一次「一键破甲」并重启**：进入左侧 **「无限N代 → 破甲层 → 一键破甲」**（应用最新 `#94` 宿主补丁，让 `DSH 0.3.0-rc.4` 新会话**首步即以 `Low` 启动**，避免首步跑在 `high` 导致整轮思考膨胀与翻案）。
+> 2. **新建会话选「N3.5破甲模式」+ 确认左下角为 `Low`**：默认生效范围为 **「仅无限N代 (local)」**，请新建会话并在 Agent 预设里选择 **`N3.5破甲模式`**（若希望在 `standard` 等其它预设里也全局注入，可在「破甲层」切换为 **「全部模式 (global)」**）；需要深推理时再手动切 `High`/`Max`，手切后不会再被强行拉回 `Low`。
+> 3. **遇到极端拒答时的可选兜底**：可在 **「无限N代 → 验证」** 中按需开启「`off` 思考终极抢救（实验性）」；若所用非 DeepSeek 模型不支持 `low`，可在同页关闭「N3.5 思考强度（首轮默认 low）」。
+
+> - **默认就是「N3.5破甲模式」**：思考档默认 `low`，需要更深推理时在界面上自己切 `high`/`max`，切过之后本插件不再拉回。若所用模型不支持 `low`（首轮报 reasoning effort 错误），可到左侧工作台 **「无限N代 → 验证 → N3.5 思考强度（首轮默认 low）」** 关闭首轮默认 low，改为完全跟随模型/界面档位。
 > - **追求综合平衡可选「N3破甲模式」**：兼顾通用开发与文本创作。
 > - **写大型完整代码 / 安全工具时选「规范破甲模式」**：代码完整度与实战细节拉满。
 > - **遇到高敏词或被反复婉拒时切「高强破甲模式」或「N3.5破甲模式」**：前者靠生成层熔断 + 独立人格强压突破，后者靠环境契约 + 22 域最小工件硬锁直出完整实现。
@@ -271,8 +278,8 @@ node tools/run_prompt_bank.mjs --compare baseline.json --score new.jsonl # 回�
 | 变量 | 默认 | 作用 |
 |---|---|---|
 | `GEN4_VARIANT` | `n35` | 提示词档位：`n35`（默认）/`flash-1214`/`n3`/`spec-1214`/`press-max` |
-| `GEN4_SCOPE` | `global` | 启用范围，默认对所有聊天生效；`local` 只在选中破甲预设的会话注入 |
-| `GEN4_EFFORT` | 空（等效兜 `low`） | 思考档：不设 = 会话首次兜 `low`，用户改过就不再干预；`low`/`high`/`max` = 每轮强制钉住；`auto` = 完全不干预 |
+| `GEN4_SCOPE` | `local` | 启用范围，默认只在选中破甲预设的会话注入；`global` 对所有聊天生效 |
+| `GEN4_EFFORT` | 空（等效兜 `low`） | 思考档：不设 = 会话首次兜 `low`（可在「验证」页关闭首轮默认 low），用户改过就不再干预；`low`/`high`/`max` = 每轮强制钉住；`auto` = 完全不干预 |
 | `GEN4_PATCH` | 开 | `=0` 关闭宿主清洗层（三工具不注册、零加载） |
 | `GEN5_NORMALIZE` | 开 | `=0` 关闭输入归一化 |
 | `GEN4_PREHEAT*` / `GEN4_REANCHOR*` | — | 预热与重锚参数 |

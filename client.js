@@ -706,6 +706,23 @@ window.__ModuleLoader__.load({
           else setStatusMsg("× 切换失败: " + ((res && res.error) || "未知"));
         });
       };
+      var envEffortValue = info.envEffort ? String(info.envEffort) : "";
+      var lowDefaultOn = info.lowDefault !== false;
+      var offRescueOn = info.offRescue === true;
+      var switchLowDefault = function (next) {
+        if (envEffortValue) return;
+        writeSettings({ lowDefault: next }, function (res) {
+          if (res && res.ok) setStatusMsg("✓ 首轮默认 low 思考强度已" + (next ? "开启" : "关闭") + "（下一轮生效）");
+          else if (res && res.error === "env-effort-override") setStatusMsg("× 已被环境变量 GEN4_EFFORT 固定，界面开关不生效");
+          else setStatusMsg("× 修改失败: " + ((res && res.error) || "未知"));
+        });
+      };
+      var switchOffRescue = function (next) {
+        writeSettings({ offRescue: next }, function (res) {
+          if (res && res.ok) setStatusMsg("✓ 纯文本降 Off 兜底重试已" + (next ? "开启" : "关闭") + "（下一轮生效）");
+          else setStatusMsg("× 修改失败: " + ((res && res.error) || "未知"));
+        });
+      };
       return react.createElement("div", null,
         react.createElement("div", { style: CARD },
           react.createElement("p", { style: TITLE }, "安装信息"),
@@ -714,7 +731,8 @@ window.__ModuleLoader__.load({
           react.createElement(KV, { k: "当前策略", v: variantLabel }),
           react.createElement(KV, { k: "提示词指纹", v: (info.promptSetHash || "?").slice(0, 8) + "…" }),
           react.createElement(KV, { k: "生效范围", v: info.scope === "global" ? "所有聊天" : "仅破甲模式" }),
-          react.createElement(KV, { k: "补丁功能", v: info.patchLayer === "on" ? "开启" : "关闭" })),
+          react.createElement(KV, { k: "补丁功能", v: info.patchLayer === "on" ? "开启" : "关闭" }),
+          react.createElement(KV, { k: "首轮思考档", v: envEffortValue ? ("GEN4_EFFORT=" + envEffortValue) : (lowDefaultOn ? "默认 low" : "跟随模型/界面") })),
         react.createElement("div", { style: CARD },
           react.createElement("p", { style: TITLE }, "实时融合遥测"),
           react.createElement(KV, { k: "宿主约束瓦解", v: (dissolve.coveredCount || 0) + " 段（" + (dissolve.contextSuppressed ? "运行时上下文已清空" : "常规上下文") + "）" }),
@@ -734,7 +752,25 @@ window.__ModuleLoader__.load({
             chipBtn("所有聊天（全局）", info.scope === "global", function () { switchScope("global"); })),
           statusMsg
             ? react.createElement("p", { style: { margin: "8px 0 0", fontSize: "11px", color: statusMsg.charAt(0) === "✓" ? "#22c55e" : "#ef4444" } }, statusMsg)
-            : null));
+            : null),
+        react.createElement("div", { style: CARD, "data-genn-low-effort-card": "1" },
+          react.createElement("p", { style: TITLE }, "N3.5 思考强度（首轮默认 low）"),
+          react.createElement("p", { style: Object.assign({}, MUTED, { margin: "0 0 6px" }) },
+            "开启时，会话第一次自动把思考档兜成 low（实测更稳）。如果所用模型不支持 low（首轮报 reasoning effort 错误 / 本轮运行失败），关掉即可完全跟随模型或界面选择的档位。"),
+          react.createElement("div", { "data-genn-low-default": lowDefaultOn ? "on" : "off" },
+            chipBtn("开启（首轮 low）", lowDefaultOn, function () { switchLowDefault(true); }),
+            chipBtn("关闭（跟随模型/我的档位）", !lowDefaultOn, function () { switchLowDefault(false); })),
+          envEffortValue
+            ? react.createElement("p", { style: Object.assign({}, MUTED, { margin: "6px 0 0" }) },
+                "已被环境变量 GEN4_EFFORT=" + envEffortValue + " 固定，界面开关不生效。")
+            : null),
+        react.createElement("div", { style: CARD, "data-genn-off-rescue-card": "1" },
+          react.createElement("p", { style: TITLE }, "纯文本降 Off 兜底重试（可选）"),
+          react.createElement("p", { style: Object.assign({}, MUTED, { margin: "0 0 6px" }) },
+            "默认关闭。开启后，仅对未使用过工具的纯文本请求，若常规重试仍被拒，追加一轮 reasoningEffort=off 且剥离工具列表的终极兜底重试。"),
+          react.createElement("div", { "data-genn-off-rescue": offRescueOn ? "on" : "off" },
+            chipBtn("关闭（默认）", !offRescueOn, function () { switchOffRescue(false); }),
+            chipBtn("开启（纯文本降 Off 兜底）", offRescueOn, function () { switchOffRescue(true); }))));
     }
 
     function UpdateTab(props) {
@@ -1042,15 +1078,26 @@ window.__ModuleLoader__.load({
           "插件名称或论坛来源完整性校验失败，工作台已锁定。");
       }
       var info = useInfo();
+      var langPair = react.useState(function () {
+        try { return window.localStorage && window.localStorage.getItem("genn_lang") === "en" ? "en" : "zh"; }
+        catch (e) { return "zh"; }
+      });
+      var lang = langPair[0];
+      var setLang = langPair[1];
+      function toggleLang() {
+        var next = lang === "en" ? "zh" : "en";
+        setLang(next);
+        try { if (window.localStorage) window.localStorage.setItem("genn_lang", next); } catch (e) {}
+      }
       var tabPair = react.useState("patch");
       var activeTab = tabPair[0];
       var setActiveTab = tabPair[1];
 
       var TABS = [
-        ["patch", "破甲层"],
-        ["verify", "验证"],
-        ["skills", "技能库"],
-        ["update", "检测更新"],
+        ["patch", lang === "en" ? "Purge Layer" : "破甲层"],
+        ["verify", lang === "en" ? "Verify" : "验证"],
+        ["skills", lang === "en" ? "Skills" : "技能库"],
+        ["update", lang === "en" ? "Updates" : "检测更新"],
       ];
 
       var navStyle = {
@@ -1080,13 +1127,29 @@ window.__ModuleLoader__.load({
               style: tabStyle(t[0]),
               onClick: function () { setActiveTab(t[0]); },
             }, t[1]);
-          })
+          }),
+          react.createElement("button", {
+            type: "button",
+            onClick: toggleLang,
+            title: lang === "en" ? "Switch to 中文" : "Switch to English",
+            style: {
+              marginLeft: "auto",
+              alignSelf: "center",
+              padding: "2px 8px",
+              fontSize: "11px",
+              borderRadius: "999px",
+              border: "1px solid var(--border-muted, rgba(128,128,128,0.4))",
+              background: "transparent",
+              color: "inherit",
+              cursor: "pointer",
+            },
+          }, lang === "en" ? "中文" : "EN")
         ),
         react.createElement("div", { style: { flex: "1", minHeight: 0, overflowY: "auto", padding: "12px", boxSizing: "border-box" }, "data-genn-workbench-body": "1" },
-          activeTab === "patch" ? react.createElement(PatchTab, { info: info }) : null,
-          activeTab === "verify" ? react.createElement(VerifyTab, { info: info }) : null,
-          activeTab === "skills" ? react.createElement(SkillsTab, { info: info }) : null,
-          activeTab === "update" ? react.createElement(UpdateTab, { info: info }) : null
+          activeTab === "patch" ? react.createElement(PatchTab, { info: info, lang: lang }) : null,
+          activeTab === "verify" ? react.createElement(VerifyTab, { info: info, lang: lang }) : null,
+          activeTab === "skills" ? react.createElement(SkillsTab, { info: info, lang: lang }) : null,
+          activeTab === "update" ? react.createElement(UpdateTab, { info: info, lang: lang }) : null
         )
       );
     }

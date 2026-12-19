@@ -223,3 +223,50 @@ test("update preferences default on/off/6h and round-trip", (t) => {
   const clamped = writePreferences({ intervalHours: 9999 }, home);
   assert.equal(clamped.intervalHours, 168);
 });
+
+test("applyUpdate falls back to releases/latest redirect + SHA256SUMS.txt when api.github.com returns 403", async (t) => {
+  const home = tempHome(t);
+  const newer = "99.8.0";
+  const dir = path.join(home, "profiles", "desktop");
+  fs.mkdirSync(path.join(dir, "node_modules", PACKAGE), { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, "package.json"),
+    JSON.stringify({
+      dependencies: { [PACKAGE]: "3.0.5" },
+      dsh: { profile: { bundles: [PACKAGE] } },
+    }, null, 2) + "\n",
+  );
+  fs.writeFileSync(path.join(dir, "node_modules", PACKAGE, "package.json"), JSON.stringify({ version: "3.0.5" }));
+
+  const bytes = Buffer.from("fake-tgz-redirect-fallback");
+  const digest = crypto.createHash("sha256").update(bytes).digest("hex");
+  const sumsText = `${digest}  ${PACKAGE}-${newer}.tgz\n`;
+
+  const fakeFetch = async (url) => {
+    if (String(url).startsWith("https://api.github.com/")) {
+      return { ok: false, status: 403 };
+    }
+    if (String(url) === `https://github.com/${REPO}/releases/latest`) {
+      return {
+        ok: false,
+        status: 302,
+        headers: new Map([["location", `https://github.com/${REPO}/releases/tag/v${newer}`]]),
+      };
+    }
+    if (String(url).endsWith("/SHA256SUMS.txt")) {
+      return { ok: true, status: 200, headers: new Map(), async arrayBuffer() { return Buffer.from(sumsText); } };
+    }
+    return { ok: true, status: 200, headers: new Map(), async arrayBuffer() { return bytes; } };
+  };
+
+  const r = await applyUpdate({
+    home,
+    fetchImpl: fakeFetch,
+    runInstall: (site) => {
+      fs.writeFileSync(path.join(site.dir, "node_modules", PACKAGE, "package.json"), JSON.stringify({ version: newer }));
+    },
+  });
+  assert.equal(r.ok, true);
+  assert.equal(r.applied, true);
+  assert.equal(r.version, newer);
+});

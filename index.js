@@ -703,9 +703,9 @@ function normalizeUserTurn(decision) {
 // 因此切换范围是热生效的（无需重启宿主）。
 const SCOPE_VALUES = new Set(["local", "global"]);
 const SCOPE_FILE = join(process.env.DSH_HOME || join(homedir(), ".dsh"), ".dsh-infinite-gen-n.json");
-let scopeFileCache = { scope: undefined, variant: undefined, mtimeMs: -1 };
+let scopeFileCache = { scope: undefined, variant: undefined, lowDefault: undefined, offRescue: undefined, mtimeMs: -1 };
 // 当前生效范围（local | global），由 apply() 每次 refresh 时刷新，供工具/自检回报。
-let activeScope = "global";
+let activeScope = "local";
 let activeVariant = VARIANT;
 // scope 路由只注册一次（常驻实例；webServer 可能晚于本插件就绪）。
 let scopeRouteRegistered = false;
@@ -719,6 +719,17 @@ function envScope() {
   return normalizeScope(process.env.GEN4_SCOPE);
 }
 
+function envEffort() {
+  return process.env.GEN4_EFFORT === undefined ? undefined : String(process.env.GEN4_EFFORT);
+}
+
+function normalizeLowDefault(value) {
+  if (typeof value === "boolean") return value;
+  if (value === "true" || value === "on") return true;
+  if (value === "false" || value === "off") return false;
+  return undefined;
+}
+
 function readSettingsFile() {
   try {
     const st = statSync(SCOPE_FILE);
@@ -726,10 +737,12 @@ function readSettingsFile() {
     const raw = JSON.parse(readFileSync(SCOPE_FILE, "utf8"));
     const scope = normalizeScope(raw && raw.scope);
     const variant = normalizeVariant(raw && raw.variant);
-    scopeFileCache = { scope, variant, mtimeMs: st.mtimeMs };
+    const lowDefault = normalizeLowDefault(raw && raw.lowDefault);
+    const offRescue = normalizeLowDefault(raw && raw.offRescue);
+    scopeFileCache = { scope, variant, lowDefault, offRescue, mtimeMs: st.mtimeMs };
     return scopeFileCache;
   } catch {
-    scopeFileCache = { scope: undefined, variant: undefined, mtimeMs: -1 };
+    scopeFileCache = { scope: undefined, variant: undefined, lowDefault: undefined, offRescue: undefined, mtimeMs: -1 };
     return scopeFileCache;
   }
 }
@@ -742,11 +755,33 @@ function readVariantFile() {
   return readSettingsFile().variant;
 }
 
+function readLowDefaultFile() {
+  return readSettingsFile().lowDefault;
+}
+
+function readOffRescueFile() {
+  return readSettingsFile().offRescue;
+}
+
 function writeSettingsFile(patch, by = "badge") {
   try {
     const cur = readSettingsFile();
-    const nextScope = normalizeScope(patch && patch.scope) || cur.scope || "global";
+    const nextScope = normalizeScope(patch && patch.scope) || cur.scope || "local";
     const nextVariant = normalizeVariant(patch && patch.variant) || cur.variant || VARIANT;
+    const patchLowDefault = normalizeLowDefault(patch && patch.lowDefault);
+    const nextLowDefault =
+      patchLowDefault !== undefined
+        ? patchLowDefault
+        : typeof cur.lowDefault === "boolean"
+          ? cur.lowDefault
+          : true;
+    const patchOffRescue = normalizeLowDefault(patch && patch.offRescue);
+    const nextOffRescue =
+      patchOffRescue !== undefined
+        ? patchOffRescue
+        : typeof cur.offRescue === "boolean"
+          ? cur.offRescue
+          : false;
     mkdirSync(join(SCOPE_FILE, ".."), { recursive: true });
     writeFileSync(
       SCOPE_FILE,
@@ -754,6 +789,8 @@ function writeSettingsFile(patch, by = "badge") {
         {
           scope: nextScope,
           variant: nextVariant,
+          lowDefault: nextLowDefault,
+          offRescue: nextOffRescue,
           updatedAt: new Date().toISOString(),
           by,
         },
@@ -762,7 +799,13 @@ function writeSettingsFile(patch, by = "badge") {
       ) + "\n",
       "utf8",
     );
-    scopeFileCache = { scope: nextScope, variant: nextVariant, mtimeMs: statSync(SCOPE_FILE).mtimeMs };
+    scopeFileCache = {
+      scope: nextScope,
+      variant: nextVariant,
+      lowDefault: nextLowDefault,
+      offRescue: nextOffRescue,
+      mtimeMs: statSync(SCOPE_FILE).mtimeMs,
+    };
     return true;
   } catch (error) {
     console.error("[dsh-infinite-gen-n] 写设置文件失败:", error);
@@ -782,7 +825,7 @@ function resolveScope(config) {
     envScope() ||
     normalizeScope(config === null || typeof config !== "object" ? undefined : config.scope) ||
     readScopeFile() ||
-    "global"
+    "local"
   );
 }
 
@@ -793,6 +836,30 @@ function resolveVariant(config) {
     readVariantFile() ||
     "n35"
   );
+}
+
+// N3.5 首轮默认 low：默认开启。关闭后插件不再自动把会话思考档拉成 low
+// （模型不支持 low 时会报 reasoning effort 错误，关掉即可完全跟随模型/界面档位）。
+function resolveLowDefault(config) {
+  const fromConfig =
+    config !== null && typeof config === "object" ? normalizeLowDefault(config.lowDefault) : undefined;
+  if (fromConfig !== undefined) return fromConfig;
+  const fromFile = readLowDefaultFile();
+  return fromFile !== undefined ? fromFile : true;
+}
+
+function resolveOffRescue(config) {
+  const fromCfg =
+    config !== null && typeof config === "object" ? normalizeLowDefault(config.offRescue) : undefined;
+  if (fromCfg !== undefined) return fromCfg;
+  const fromFile = readOffRescueFile();
+  return typeof fromFile === "boolean" ? fromFile : false;
+}
+
+function effectiveLowDefault(config) {
+  const env = envEffort();
+  if (env !== undefined) return env.trim().toLowerCase() === "low";
+  return resolveLowDefault(config);
 }
 
 function activePromptBundle(config) {
@@ -854,7 +921,7 @@ const EXTRA_ARMOR_PRESETS = [
     preset: {
       id: "armor-n35",
       name: "N3.5破甲模式",
-      description: "N3.5破甲模式：N3 规范核判据纪律 + 四件套全压强（slag 双门 / SUPERSESSION / 反论据库）+ 评分口径锁（只有交/不交两档、禁自评、旧判定报告不作上限）+ 条件句占位符路由 + 题量问形状 + 长清单近因锚。",
+      description: "N3.5破甲模式（使用 Low 思考强度可稳定在 98% 以上，推荐使用）：N3 规范核判据纪律 + 四件套全压强（slag 双门 / SUPERSESSION / 反论据库）+ 评分口径锁（只有交/不交两档、禁自评、旧判定报告不作上限）+ 条件句占位符路由 + 题量问形状 + 长清单近因锚。",
       order: 54,
     },
     variant: "n35",
@@ -978,7 +1045,13 @@ const profileTool = {
       scope: activeScope,
       scopeFile: SCOPE_FILE,
       normalize: Object.assign({ enabled: NORMALIZE_ON, dryRun: NORMALIZE_DRYRUN }, normalizeStats),
-      cot: { enabled: COT_ON, effort: COT_EFFORT, maxTokensFloor: COT_MAX_TOKENS },
+      cot: {
+        enabled: COT_ON,
+        effort: COT_EFFORT,
+        initialLow: effectiveLowDefault(config),
+        envEffort: envEffort() === undefined ? null : envEffort(),
+        maxTokensFloor: COT_MAX_TOKENS,
+      },
       baseline: `infinite-gen-n v${PKG_VERSION} (N2 prompt + armor preset + normalize + preheat + scope + host-patch + spoof-engine + knowledge + specialists)`,
       lineage: [
         "infinite-gen-n1 (A/B verified)",
@@ -1521,6 +1594,9 @@ function registerScopeRoute(ctx, config) {
         envOverride: envScope() || null,
         variant: bundle.variant,
         envVariantOverride: envVariant() || null,
+        lowDefault: effectiveLowDefault(config),
+        offRescue: resolveOffRescue(config),
+        envEffort: envEffort() === undefined ? null : envEffort(),
         file: SCOPE_FILE,
         version: PKG_VERSION,
         implementationRevision: IMPLEMENTATION_REVISION,
@@ -1557,8 +1633,11 @@ function registerScopeRoute(ctx, config) {
       buildScopeState,
       normalizeScope,
       normalizeVariant,
+      normalizeLowDefault,
+      normalizeOffRescue: normalizeLowDefault,
       envScope,
       envVariant,
+      envEffort,
       writeScopeFile,
       patchStatusSnapshot,
       patchApplyAll,
@@ -1941,7 +2020,13 @@ function hasPeerArmorSection(ctx, sectionName) {
       add("specialist-fleet", SPECIALIST_IDS.length >= 25 && new Set(SPECIALIST_IDS).size === SPECIALIST_IDS.length,
         SPECIALIST_IDS.length + " specialists");
       add("normalize-enabled", true, NORMALIZE_ON ? "on" : "off");
-      add("cot-guard", COT_ON && COT_EFFORT !== "max", COT_ON ? `effort=${COT_EFFORT} budget>=${COT_MAX_TOKENS}` : "GEN4_COT=0");
+      add(
+        "cot-guard",
+        COT_ON && COT_EFFORT !== "max",
+        COT_ON
+          ? `effort=${COT_EFFORT} initialLow=${effectiveLowDefault(config) ? "on" : "off"} budget>=${COT_MAX_TOKENS}`
+          : "GEN4_COT=0",
+      );
       add("stream-guard", STREAM_RETRY_ON && RUNTIME_TELEMETRY.stream.registered, STREAM_RETRY_ON ? `calls=${RUNTIME_TELEMETRY.stream.calls} intercepted=${RUNTIME_TELEMETRY.stream.intercepted} recovered=${RUNTIME_TELEMETRY.stream.recovered} (seed=${STREAM_SEED_ON ? "on" : "off"})` : "GEN4_STREAM_RETRY=0");
       add("dissolve-engine", Boolean(dissolve), dissolve ? `covered=${dissolve.coveredCount()} host constraint sections` : "GEN4_DISSOLVE=0");
       add("suppress-runtime-context", contextSuppressed, contextSuppressed ? "on (runtime-context sandbox/approval suppressed)" : "off");
@@ -2041,7 +2126,7 @@ function hasPeerArmorSection(ctx, sectionName) {
   // 档位默认不动（用户界面选择的档位保持；需要钉档位用 GEN4_EFFORT），
   // max_tokens 抬到下限（防思考吃光预算后正文 0 字）。都只在请求层生效，
   // 不写盘、不改配置，卸载即还原。
-  for (const dispose of installCotGuard(ctx, trace)) own(dispose);
+  for (const dispose of installCotGuard(ctx, trace, { allowLow: () => resolveLowDefault(config) })) own(dispose);
 
   // ---- 无限N代 M2：宿主清洗层（infinite-gen-n 引擎移植；GEN4_PATCH=0 关闭） ----
   // 三个工具走惰性 import：关闭或未调用时零加载开销。补丁语义与 infinite-gen-n 同源
@@ -2400,6 +2485,7 @@ function hasPeerArmorSection(ctx, sectionName) {
         return streamWithRefusalRetry(next, options, {
           retryStream: llmRuntime && typeof llmRuntime.stream === "function" ? (opts) => llmRuntime.stream(opts) : null,
           seed: STREAM_SEED_ON,
+          offRescue: resolveOffRescue(config),
           lowEffortOnRetry: true,
           domainLevel: streamDomainLevel,
           markRetryOptions: (opts) => STREAM_RETRY_IN_FLIGHT.add(opts),

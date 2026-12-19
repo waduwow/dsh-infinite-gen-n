@@ -8,14 +8,15 @@
 //   本模块把 effort 与 max_tokens 从「听任宿主默认」改成「由本引擎固定」。
 //
 // 三条硬纪律：
-//   1. 档位默认不动（auto）：用户在界面上选的 low / high / max / off 必须保持，不能被每轮
-//      强制改回 low（曾被用户反馈“每轮响应后自动切回 low”）。需要强制档位时用
-//      GEN4_EFFORT=low|high|max|off 显式钉死；默认只在适配器回退值上兜 low（宿主补丁 #91）。
+//   1. 未显式设 GEN4_EFFORT 时默认兜 low：仅通过合法的 agent.model.select() 在激活/pre-step
+//      阶段兜底一次，用户在界面上手动切档后不再拉回；需要强制钉死时用 GEN4_EFFORT=low|high|max|off，
+//      完全不兜底时用 GEN4_EFFORT=auto。
 //   2. max_tokens 给下限，防任何上层配置把预算压到思考还吃不满就截断正文。
-//   3. effort 走 agent.model.select()（唯一合法时点：pre-step 之前的步骤准备阶段
-//      读的是已记录的 selection），max_tokens 走 agent/request 的 config 返回。
+//   3. effort 仅走 agent.model.select()（严禁在 agent/request 中改写 reasoningEffort，否则在
+//      DSH 0.3.0-rc.4 的 dsh-agent-loop 中会因与步骤准备冻结的 selection 不一致而直接抛错）；
+//      首步未显式选档时由宿主补丁 #91（适配器回退值）兜住，max_tokens 走 agent/request。
 //
-// 关闭方式：GEN4_COT=0（整层）。GEN4_EFFORT=auto 是默认值（不钉档位）。
+// 关闭方式：GEN4_COT=0（整层）。GEN4_EFFORT=auto 关闭档位兜底。
 
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -92,30 +93,116 @@ function currentRoute(agent) {
  * step 起生效；首步由宿主补丁 #91（适配器回退值）兜住，两者叠加覆盖全程。
  * 只改 effort，不动 provider / model，宿主不会发「model changed」提示。
  */
-// 每个 agent 的档位归属：undefined=未判 / "pinned"=本引擎兜的 / "user"=用户自己选的。
-const EFFORT_OWNER = new WeakMap();
-const STEP1_PINNED = new WeakSet();
+// 每个会话/agent 的档位归属：undefined=未判 / "pinned"=本引擎兜的 / "user"=用户自己选的。
+// 挂载到 globalThis 并优先按 session.id 索引，避免多实例（常驻+预设）跨 ESM realm 或 agent 重建时状态丢失、把用户切好的 max/high 再次拉回 low。
+const EFFORT_OWNER_BY_SID =
+  globalThis.__gennCotEffortOwner || (globalThis.__gennCotEffortOwner = new Map());
+const EFFORT_PREV_BY_SID =
+  globalThis.__gennCotEffortPrev || (globalThis.__gennCotEffortPrev = new Map());
+const EFFORT_OWNER_WM = new WeakMap();
+const EFFORT_PREV_WM = new WeakMap();
 
-export function pinEffort(agent) {
+function sessionIdOf(agent) {
+  try {
+    const sid = agent && (agent.session?.id || agent.sessionId || agent.id);
+    return typeof sid === "string" && sid.length > 0 ? sid : null;
+  } catch {
+    return null;
+  }
+}
+
+function getOwner(agent) {
+  const sid = sessionIdOf(agent);
+  return sid ? EFFORT_OWNER_BY_SID.get(sid) : EFFORT_OWNER_WM.get(agent);
+}
+function setOwner(agent, val) {
+  const sid = sessionIdOf(agent);
+  if (sid) {
+    if (EFFORT_OWNER_BY_SID.size > 512) EFFORT_OWNER_BY_SID.clear();
+    EFFORT_OWNER_BY_SID.set(sid, val);
+  } else {
+    EFFORT_OWNER_WM.set(agent, val);
+  }
+}
+function delOwner(agent) {
+  const sid = sessionIdOf(agent);
+  if (sid) EFFORT_OWNER_BY_SID.delete(sid);
+  else EFFORT_OWNER_WM.delete(agent);
+}
+function getPrev(agent) {
+  const sid = sessionIdOf(agent);
+  return sid ? EFFORT_PREV_BY_SID.get(sid) : EFFORT_PREV_WM.get(agent);
+}
+function setPrev(agent, val) {
+  const sid = sessionIdOf(agent);
+  if (sid) {
+    if (EFFORT_PREV_BY_SID.size > 512) EFFORT_PREV_BY_SID.clear();
+    EFFORT_PREV_BY_SID.set(sid, val);
+  } else {
+    EFFORT_PREV_WM.set(agent, val);
+  }
+}
+function delPrev(agent) {
+  const sid = sessionIdOf(agent);
+  if (sid) EFFORT_PREV_BY_SID.delete(sid);
+  else EFFORT_PREV_WM.delete(agent);
+}
+
+// 检查会话日志中是否已存在用户显式切换模型的 model/selection 事件（如发第 1 条消息前手选了 max/high/off）。
+function hasExplicitUserSelection(agent) {
+  try {
+    const sess = agent && agent.session;
+    if (!sess) return false;
+    const evs = typeof sess.events === "function" ? sess.events() : (Array.isArray(sess.events) ? sess.events : null);
+    if (!Array.isArray(evs)) return false;
+    for (let i = evs.length - 1; i >= 0; i--) {
+      const e = evs[i];
+      if (e && e.type === "model/selection" && e.data && e.data.reasoningEffort) {
+        return true;
+      }
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export function pinEffort(agent, allowLow = true) {
   if (!_COT_SEAL_OK || !PIN_EFFORT) return null;
   const cur = currentRoute(agent);
   if (!cur) return null;
-  const state = EFFORT_OWNER.get(agent);
+  const state = getOwner(agent);
+  // 关闭「首轮默认 low」：不再自动拉档；若之前本引擎兜过 low，则还原到兜底前的档位。
+  if (!FORCE_EFFORT && allowLow === false) {
+    if (state !== "pinned") return null;
+    const prev = getPrev(agent);
+    delPrev(agent);
+    delOwner(agent);
+    try {
+      const selection = { provider: cur.provider, model: cur.model };
+      if (prev) selection.reasoningEffort = prev;
+      agent.model.select(selection);
+      return `low → ${prev || "adapter-default"}`;
+    } catch {
+      return null;
+    }
+  }
   if (state === "user" && !FORCE_EFFORT) return null;
   if (cur.reasoningEffort === COT_EFFORT) {
-    if (state === undefined) EFFORT_OWNER.set(agent, "pinned");
+    if (state === undefined) setOwner(agent, "pinned");
     return null;
   }
-  // 走到这里说明当前不是目标档：默认态下 = 还是适配器回退值（high/max），兜一次；
-  // 强制态下 = 用户改过，拉回。
-  if (state === "pinned" && !FORCE_EFFORT) {
-    EFFORT_OWNER.set(agent, "user");
+  // 走到这里说明当前不是目标档：
+  // 1. 之前本引擎已经兜过 low，现在变成了别的档 → 说明用户在界面手动切了档，标记 "user" 放手；
+  // 2. 尚未兜过，但会话里已有用户显式触发的 model/selection 事件（例如发第 1 条消息前就手选了 max/high/off）→ 尊重用户，直接标 "user" 放手。
+  if (!FORCE_EFFORT && (state === "pinned" || (state === undefined && hasExplicitUserSelection(agent)))) {
+    setOwner(agent, "user");
     return null;
   }
   try {
+    if (state !== "pinned") setPrev(agent, cur.reasoningEffort);
     agent.model.select({ provider: cur.provider, model: cur.model, reasoningEffort: COT_EFFORT });
-    EFFORT_OWNER.set(agent, "pinned");
-    if (state === undefined) STEP1_PINNED.add(agent);
+    setOwner(agent, "pinned");
     return `${cur.reasoningEffort || "adapter-default"} → ${COT_EFFORT}`;
   } catch {
     return null;
@@ -138,41 +225,33 @@ export function floorMaxTokens(config) {
  * @param {object} ctx 破甲实例的上下文
  * @param {object} log 可选，`(event, detail) => void`，用于 trace
  */
-export function installCotGuard(ctx, log) {
+export function installCotGuard(ctx, log, options = {}) {
   if (!_COT_SEAL_OK || !COT_ON) return [];
   const disposers = [];
   const trace = typeof log === "function" ? log : () => {};
+  const allowLow = typeof options.allowLow === "function" ? options.allowLow : () => true;
 
   try {
     const initAgent = ctx && (ctx.agent || (typeof ctx.get === "function" && ctx.get("agent")));
     if (initAgent) {
-      const movedInit = pinEffort(initAgent);
+      const movedInit = pinEffort(initAgent, allowLow());
       if (movedInit) trace("cot-effort-init", movedInit);
     }
   } catch { /* ignore */ }
 
   disposers.push(
     ctx.on("agent/pre-step", ({ agent }, next) => {
-      const moved = pinEffort(agent);
+      const moved = pinEffort(agent, allowLow());
       if (moved) trace("cot-effort", moved);
       return next();
     }),
   );
 
   disposers.push(
-    ctx.on("agent/request", async (request, next) => {
+    ctx.on("agent/request", async (_request, next) => {
       const config = await next();
-      let floored = floorMaxTokens(config);
+      const floored = floorMaxTokens(config);
       if (floored !== config) trace("cot-budget", `max_tokens → ${COT_MAX_TOKENS}`);
-      if (floored && typeof floored === "object" && PIN_EFFORT) {
-        const agent = request && request.agent;
-        const step1 = Boolean(agent && STEP1_PINNED.delete(agent));
-        if ((FORCE_EFFORT || step1) && floored.reasoningEffort !== COT_EFFORT) {
-          const prev = floored.reasoningEffort || "default";
-          floored = { ...floored, reasoningEffort: COT_EFFORT };
-          trace("cot-effort-request", `${prev} → ${COT_EFFORT}`);
-        }
-      }
       return floored;
     }),
   );
