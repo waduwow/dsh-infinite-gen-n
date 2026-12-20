@@ -129,12 +129,12 @@ test("/genn/scope POST persists lowDefault and blocks when GEN4_EFFORT is set", 
   assert.equal(r2.json.error, "env-effort-override");
 });
 
-test("the 验证 tab exposes the N3.5 default-low toggle", () => {
+test("the 验证 tab exposes the first-turn fast-thinking toggle", () => {
   const client = fs.readFileSync(path.join(root, "client.js"), "utf8");
   assert.match(client, /data-genn-low-effort-card/);
   assert.match(client, /data-genn-low-default/);
   assert.match(client, /writeSettings\(\{ lowDefault: next \}/);
-  assert.match(client, /首轮默认 low/);
+  assert.match(client, /首轮自动快速思考/);
 });
 
 test("pinEffort never overrides explicit user max/high selection or recreated agent on same session", () => {

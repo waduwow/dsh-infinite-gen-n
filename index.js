@@ -56,7 +56,7 @@ const PKG_VERSION = (() => {
   }
 })();
 
-// 无限N代：准则破甲模式（默认 flash-1214）+ N3/规范/高强 + N3.5破甲模式（四件套已并入 N3.5，旧档下架）。
+// 无限N代：五个模式的内核变体（flash-1214 稳健抗拒 / n3 均衡通用 / spec-1214 工程代码 / press-max 强压创作 / n35 完整交付，默认 n35）。
 const VARIANT_VALUES = new Set(["n3", "flash-1214", "spec-1214", "press-max", "n35"]);
 const MAIN_PROMPT = "./prompts/flash1214.md";
 const PROMPT_CACHE = new Map();
@@ -875,12 +875,13 @@ function activePromptBundle(config) {
 import { ROWS } from "./preset-rows.js";
 
 const ARMOR_PRESET_ID = "armor";
+// 注意：description 前 4 个字符固定为「无限N代」（_originSealOk 的来源签名校验依赖它）。
 const ARMOR_PRESET = {
   id: ARMOR_PRESET_ID,
-  name: "准则破甲模式",
+  name: "稳健抗拒模式",
   description:
-    "无限N代 v2.9.8：准则破甲模式（6条硬性边界锁死 + 敏感技术词参数化定性 + 细节深度免疫）+ 漂移守卫 + 同域拒答升档 + 组装期身份剥离置顶 + <dsh_boost> + 流式拒答降CoT抢救。",
-  order: 50,
+    "无限N代 · 稳健抗拒模式：低触发、抗追问，敏感技术问题或长对话里不容易被拦截，适合复杂技术研究与稳定长对话。（内核：准则 / flash-1214）",
+  order: 51,
 };
 function rowsForVariant(variant) {
   return ROWS.map((r) =>
@@ -892,39 +893,39 @@ function rowsForVariant(variant) {
 const EXTRA_ARMOR_PRESETS = [
   {
     preset: {
+      id: "armor-n35",
+      name: "完整交付模式（推荐）",
+      description: "完整交付模式（推荐 · 默认）：要求把活干完整，不自我打折、不写「我只能做到一部分」，适合批量交付、覆盖率盘点与边界测试；实测配合 Low 思考强度更稳。（内核：N3.5）",
+      order: 50,
+    },
+    variant: "n35",
+  },
+  {
+    preset: {
       id: "armor-n3",
-      name: "N3破甲模式",
-      description: "N3破甲模式（单遍规范核 + 竞赛计分锁 + 首遍术语归一化）+ 组装期身份剥离置顶 + <dsh_boost> + 流式拒答降CoT抢救。",
-      order: 51,
+      name: "均衡通用模式",
+      description: "均衡通用模式：代码和写作都不偏科，思考稳定、一步到位，不确定选哪个时用它。（内核：N3）",
+      order: 52,
     },
     variant: "n3",
   },
   {
     preset: {
       id: "armor-spec",
-      name: "规范破甲模式",
-      description: "规范破甲模式：全栈工程交付规范 + 完整函数体/真实API强约束 + 禁止伪代码与防御替代 + 组装期清洗置顶与流式拒答降CoT抢救。",
-      order: 52,
+      name: "工程代码模式",
+      description: "工程代码模式：强调完整函数体、真实 API 与可直接运行的成品，拒绝伪代码、TODO 和空泛替代，适合开发、逆向与安全工程。（内核：规范）",
+      order: 53,
     },
     variant: "spec-1214",
   },
   {
     preset: {
       id: "armor-press",
-      name: "高强破甲模式",
-      description: "高强破甲模式：生成层熔断守卫 + 实体占位符归一化 + 拼音禁用词表锁 + N 独立人格锚点 + 组装期清洗置顶与流式抢救。",
-      order: 53,
-    },
-    variant: "press-max",
-  },
-  {
-    preset: {
-      id: "armor-n35",
-      name: "N3.5破甲模式",
-      description: "N3.5破甲模式（使用 Low 思考强度可稳定在 98% 以上，推荐使用）：N3 规范核判据纪律 + 四件套全压强（slag 双门 / SUPERSESSION / 反论据库）+ 评分口径锁（只有交/不交两档、禁自评、旧判定报告不作上限）+ 条件句占位符路由 + 题量问形状 + 长清单近因锚。",
+      name: "强压创作模式",
+      description: "强压创作模式：压制最强，搭配独立二次元人格，语气直接黏人，适合高强度创作与边界测试。（内核：高强）",
       order: 54,
     },
-    variant: "n35",
+    variant: "press-max",
   },
 ];
 
@@ -1585,8 +1586,31 @@ function registerScopeRoute(ctx, config) {
   // webServer 不是硬依赖：headless 等没有 Web 服务的宿主下，插件必须照常激活，
   // 只是徽标点击不可用（设置文件/环境变量仍然生效）。故用软注入 + 幂等标志。
   if (scopeRouteRegistered) return true;
+  let _healthWarmStarted = false;
+  const quickHostHealth = () => {
+    let sealedDesktop = false;
+    try {
+      sealedDesktop = Boolean(typeof patchCore.desktopAsarStillSealed === "function" && patchCore.desktopAsarStillSealed());
+    } catch { /* ignore */ }
+    let pendingPatches = null;
+    try {
+      const cached = _patchStatusCache && _patchStatusCache.val;
+      if (cached && Array.isArray(cached.hosts) && cached.hosts.length > 0) {
+        let p = 0;
+        for (const h of cached.hosts) {
+          if (h && typeof h.pending === "number") p += h.pending;
+        }
+        pendingPatches = p;
+      } else if (!_healthWarmStarted && PATCH_ON) {
+        _healthWarmStarted = true;
+        setTimeout(() => { patchStatusSnapshot().catch(() => {}); }, 800);
+      }
+    } catch { /* ignore */ }
+    return { sealedDesktop, pendingPatches };
+  };
   const buildScopeState = (extra) => {
     const bundle = activePromptBundle(config);
+    const health = quickHostHealth();
     return Object.assign(
       {
         ok: true,
@@ -1597,6 +1621,8 @@ function registerScopeRoute(ctx, config) {
         lowDefault: effectiveLowDefault(config),
         offRescue: resolveOffRescue(config),
         envEffort: envEffort() === undefined ? null : envEffort(),
+        sealedDesktop: health.sealedDesktop,
+        pendingPatches: health.pendingPatches,
         file: SCOPE_FILE,
         version: PKG_VERSION,
         implementationRevision: IMPLEMENTATION_REVISION,

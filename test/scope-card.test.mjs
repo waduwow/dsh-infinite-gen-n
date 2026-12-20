@@ -28,11 +28,11 @@ test("scope card renders between the 操作 and 关于 cards of the 破甲层 ta
 test("scope card switches local / global through the same /genn/scope endpoint", () => {
   assert.match(client, /"data-genn-scope-card"/);
   assert.match(client, /data-genn-scope/);
-  assert.match(client, /"无限N代"/);
-  assert.match(client, /"全部模式"/);
+  assert.match(client, /"仅当前预设"/);
+  assert.match(client, /"全部会话"/);
   // One option per scope value, and the write path goes through writeScope.
-  assert.match(client, /option\("无限N代", "local", !global\)/);
-  assert.match(client, /option\("全部模式", "global", global\)/);
+  assert.match(client, /option\("仅当前预设", "local", !global\)/);
+  assert.match(client, /option\("全部会话", "global", global\)/);
   assert.match(client, /writeScope\(next, function \(data\)/);
   assert.match(client, /data\.error === "env-override"/);
 });
