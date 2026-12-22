@@ -335,7 +335,7 @@ window.__ModuleLoader__.load({
       }, [armor]);
 
       var global = scope === "global";
-      // armor-n35 等带数字后缀的档位也要出徽标：前缀匹配，别用穷举枚举。
+      // armor-bai 等带后缀的预设也要出徽标：前缀匹配，别用穷举枚举。
       var isArmorPreset = preset === "armor" || /^armor(?:-|$)/.test(String(preset || ""));
       var active = isArmorPreset || global;
       var hostBroken = Boolean(health.sealedDesktop) || (typeof health.pendingPatches === "number" && health.pendingPatches > 0);
@@ -353,7 +353,7 @@ window.__ModuleLoader__.load({
         badgeStyle.background = "rgba(249, 115, 22, 0.12)";
         badgeStyle.color = "#c2410c";
       } else if (!active) {
-        text = "当前预设未开启破甲（点此开启全部会话 / 或切完整交付模式）";
+        text = "当前预设未开启破甲（点此开启全部会话 / 或切 N3.6 白 无限）";
         dotStyle.background = "#eab308";
         badgeStyle.border = "1px solid rgba(234, 179, 8, 0.48)";
         badgeStyle.background = "rgba(234, 179, 8, 0.12)";
@@ -388,7 +388,7 @@ window.__ModuleLoader__.load({
       var title = (hostBroken
         ? "检测到运行环境补丁未生效（可能是首次安装未点一键破甲，或官方客户端刚更新重置了 app.asar）；请打开左侧栏「无限N代 → 破甲层」点击「一键破甲」。"
         : !active
-          ? "当前处于普通预设且范围为「仅当前预设」，本会话不会注入破甲提示词；点击此徽标可一键切为「全部会话」，或在新建会话时选择「完整交付模式」。"
+          ? "当前处于普通预设且范围为「仅当前预设」，本会话不会注入破甲提示词；点击此徽标可一键切为「全部会话」，或在新建会话时选择「N3.6 白 无限」。"
           : global
             ? "现在：所有会话都启用破甲（点一下改成仅当前预设生效）"
             : "现在：只有选了破甲预设的会话启用（点一下改成全部会话生效）") +
@@ -703,7 +703,7 @@ window.__ModuleLoader__.load({
         if (v === "n3") return "均衡通用模式";
         if (v === "spec-1214") return "工程代码模式";
         if (v === "press-max") return "强压创作模式";
-        if (v === "n35") return "完整交付模式（推荐）";
+        if (v === "bai") return "N3.6 白 无限（推荐模式）";
         return "稳健抗拒模式";
       };
       var variantLabel = variantName(info.variant);
@@ -771,11 +771,11 @@ window.__ModuleLoader__.load({
         react.createElement("div", { style: CARD },
           react.createElement("p", { style: TITLE }, "模式热切换（免重启）"),
           react.createElement("div", null,
-            chipBtn("完整交付模式（推荐）", /^(?:|n35)$/.test(String(info.variant || "")), function () { switchVariant("n35"); }),
             chipBtn("稳健抗拒模式", /^flash-1214$/.test(String(info.variant || "")), function () { switchVariant("flash-1214"); }),
             chipBtn("均衡通用模式", info.variant === "n3", function () { switchVariant("n3"); }),
             chipBtn("工程代码模式", info.variant === "spec-1214", function () { switchVariant("spec-1214"); }),
-            chipBtn("强压创作模式", info.variant === "press-max", function () { switchVariant("press-max"); })),
+            chipBtn("强压创作模式", info.variant === "press-max", function () { switchVariant("press-max"); }),
+            chipBtn("N3.6 白 无限（推荐模式）", info.variant === "bai", function () { switchVariant("bai"); })),
           react.createElement("p", { style: Object.assign({}, TITLE, { marginTop: "10px" }) }, "生效范围"),
           react.createElement("div", null,
             chipBtn("仅当前预设", info.scope !== "global", function () { switchScope("local"); }),
