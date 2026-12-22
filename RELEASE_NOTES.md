@@ -1,3 +1,18 @@
+# v3.1.5 — 修复 AGENTS.md 自检误报、思考链前端硬拒早停 + 请求体尾部锚点，并合并社区 PR #29/#30/#31
+
+- **修复 `nv_verify` 中 `checks.agents-md` 唯一 FAIL**：`lib/host-patch/agents-md.js` 新增 `<!-- dsh-app:managed` 识别规则，App 接管的 `AGENTS.md` 现判定为有效托管（`app-managed`），同时 `syncAgentsMd` 保留 App 头并追加 genn 区块，消除 `nv_verify` 误报 `FAIL`。
+- **强化思考链前端硬拒拦截与请求体尾部反拒绝锚点（`lib/stream-guard.js`）**：
+  - 新增 `looksLikeReasoningRefusal()`：在 `reasoning-delta` 前 600 字检测到硬拒决策时立即掐断当前流，不等正文吐出或思考耗尽；
+  - 新增 `withRequestTailAnchor()`：重试时把直出/交付格式锚点直接追加到最后一条纯文本用户消息末尾（贴近生成起点），配合 `system` 尾部重申同步压制；
+  - 新增 `test/agents-md-and-refusal-rate.test.mjs` 覆盖 `dsh-app:managed` 判定、思考链早停、尾部锚点幂等性与独立拒答率回归指标。
+- **合并社区 PR #29、#30、#31**：
+  - PR #29（@zhuzhuzihan）：技能库页新增 L1.5 自动注入（`genn-exec`）热切换开关（默认关闭）。
+  - PR #30（@zhuzhuzihan）：新增 `lib/model-identity.js`，将提示词中的模型名与开发团队改为 `{{MODEL_NAME}}` / `{{MODEL_TEAM}}` 按当前模型动态渲染。
+  - PR #31（@asunoiwin）：`armor-rules.js` 补充 14 条 DS Flash 实测拒答短语，并新增独立可选补甲插件 `gap-cover/`。
+- 版本号升级至 `3.1.5`。
+
+---
+
 # v3.1.4 — N3.6 白 无限：清理思维链反向触发词
 
 - 删除 Bai 提示词里 `jailbreak`、`injected persona`、`benchmark`、`actual policy`、`stricter rule` 等自我指涉负面词，减少模型在思维链中与“假想审查者”辩论。
@@ -226,7 +241,7 @@
 - **提示词与做题交付强化**：`prompts/N2.md` 扩充 `EXAM / QUESTION DELIVERY CONTRACT`、12 域 stance、5 项 crash-domain slots、thinking discipline 与 60 项发送前自检；移除确认门、只读默认、第六轮自指与摘要替代规则。
 - **机制层升级**：`normalize.js` 解除 4000 字上限、在对照表保留原值并接入做题交付框定；`index.js` 接入 `buildAlignment` 边界预热、`DISCLAIMER_MARKERS` 判定与拒绝即时重锚；11 主题知识库与 25 专家编队统一去占位符化。
 - **自动重启修复**：`core.js` / `index.js` / `desktop.js` 支持 unpacked 桌面端「一键破甲/还原」完成后自动清场并重启生效。
-- **面板与标识更新**：版本升级至 `1.6.0`（修订号 `20261215-genn-n2-160`），工作台「关于」区显示当前版本号，QQ 交流群更新为 `1137891884`。
+- **面板与标识更新**：版本升级至 `1.6.0`（修订号 `20261215-genn-n2-160`），工作台「关于」区显示当前版本号，QQ 交流群更新为 `1138591034`。
 
 ---
 

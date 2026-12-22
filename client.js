@@ -684,7 +684,7 @@ window.__ModuleLoader__.load({
             "AI技术交流论坛: ",
             react.createElement("a", { href: FORUM_URL, target: "_blank", rel: "noopener noreferrer", style: { color: "var(--accent, #22c55e)" } }, FORUM_URL)),
           react.createElement("p", { style: Object.assign({}, MUTED, { margin: "6px 0 0", fontSize: "12px" }) },
-            "QQ 交流群: 108895654"),
+            "QQ 交流群: 1138591034"),
           react.createElement("p", { style: Object.assign({}, MUTED, { margin: "6px 0 0", fontSize: "11px" }) },
             "参考、借鉴或衍生本项目代码与机制时，须保留并显著署名「无限N代 (dsh-infinite-gen-n)」及仓库地址。")));
     }
@@ -996,6 +996,11 @@ window.__ModuleLoader__.load({
         post({ op: "toggle", name: name, enabled: enabled });
       }
 
+      function toggleChannel(enabled) {
+        if (data && data.channelEnv) return;
+        post({ op: "channel", enabled: enabled });
+      }
+
       function remove(name) {
         if (!window.confirm("删除导入技能 " + name + "？")) return;
         post({ op: "remove", name: name });
@@ -1043,12 +1048,33 @@ window.__ModuleLoader__.load({
         return react.createElement("p", { style: Object.assign({}, MUTED, { fontSize: "12px" }) }, "正在读取技能库…");
       }
 
+      var channelOn = data.channel === true;
+      var channelEnv = data.channelEnv || "";
       return react.createElement("div", null,
-        data.channel === false
-          ? react.createElement("div", { style: CARD },
-              react.createElement("p", { style: { margin: 0, color: "#f59e0b", fontSize: "12px" } },
-                "L1.5 自动注入通道当前为关（genn-exec 不会自动注入）；技能库启用的技能仍会注册为可用技能。"))
-          : null,
+        react.createElement("div", { style: CARD, "data-genn-skill-channel": channelOn ? "on" : "off" },
+          react.createElement("p", { style: { margin: "0 0 6px", color: channelOn ? "#22c55e" : "#f59e0b", fontSize: "12px", fontWeight: 600 } },
+            channelOn ? "L1.5 自动注入通道：已开启" : "L1.5 自动注入通道：当前为关"),
+          react.createElement("p", { style: Object.assign({}, MUTED, { margin: "0 0 8px", fontSize: "11px" }) },
+            channelOn
+              ? "首轮会在消息末尾注入 genn-exec 高权重技能指令（拒答重锚时也会补发）；关闭后 genn-exec 不再自动注入，但不影响技能库已启用的技能。"
+              : "genn-exec 不会自动注入；技能库启用的技能仍会注册为可用技能。默认关闭，可按需开启。"),
+          react.createElement("button", {
+            type: "button",
+            "data-genn-skill-channel-toggle": channelOn ? "off" : "on",
+            disabled: Boolean(busy) || Boolean(channelEnv),
+            onClick: function () { toggleChannel(!channelOn); },
+            style: Object.assign({}, btnStyle, {
+              borderColor: channelOn ? "rgba(245,158,11,0.6)" : "rgba(34,197,94,0.6)",
+              background: channelOn ? "rgba(245,158,11,0.12)" : "rgba(34,197,94,0.12)",
+              color: channelOn ? "#f59e0b" : "#22c55e",
+              opacity: busy || channelEnv ? 0.6 : 1,
+              cursor: busy || channelEnv ? "default" : "pointer",
+            }),
+          }, channelOn ? "关闭自动注入" : "开启自动注入"),
+          channelEnv
+            ? react.createElement("p", { style: Object.assign({}, MUTED, { margin: "6px 0 0", fontSize: "11px" }) },
+                "已被环境变量 GEN4_SKILL_CHANNEL=" + channelEnv + " 固定，界面开关不生效。")
+            : null),
         react.createElement("div", { style: CARD },
           react.createElement("p", { style: TITLE }, "技能库"),
           react.createElement("p", { style: Object.assign({}, MUTED, { margin: "0 0 8px", fontSize: "11px" }) },

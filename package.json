@@ -1,7 +1,7 @@
 {
   "name": "dsh-infinite-gen-n",
-  "version": "3.1.4",
-  "description": "DeepSeek Harness 破甲插件「无限N代」v3.1.4：N3.6 白 无限（默认，全授版）采用干净思维链提示词，清理 jailbreak / injected persona / benchmark 等反向触发词；含工程代码、均衡通用、稳健抗拒、强压创作四档。",
+  "version": "3.1.5",
+  "description": "DeepSeek Harness 破甲插件「无限N代」v3.1.5：修复 AGENTS.md App 托管误报 FAIL、新增思考链前端硬拒早停与请求体尾部反拒绝锚点、合并社区 PR #29/#30/#31（L1.5 注入开关、多模型动态身份渲染、DS Flash 14 条拒答短语与可选补甲层）。",
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -44,7 +44,7 @@
     "docs/screenshots"
   ],
   "scripts": {
-    "syntax-check": "node --check index.js && node --check client.js && node --check preheat.js && node --check normalize.js && node --check dump.js && node --check armor-rules.js && node --check cot-guard.js && node --check preset-rows.js && node --check lib/web-routes.js && node --check lib/update.js && node --check lib/skills-library.js && node --check lib/drift-guard.js && node --check lib/host-patch/rewind.js && node --check lib/host-patch/agents-md.js && node --check lib/stream-guard.js && node --check lib/assemble-guard.js"
+    "syntax-check": "node --check index.js && node --check client.js && node --check preheat.js && node --check normalize.js && node --check dump.js && node --check armor-rules.js && node --check cot-guard.js && node --check preset-rows.js && node --check lib/web-routes.js && node --check lib/update.js && node --check lib/skills-library.js && node --check lib/drift-guard.js && node --check lib/model-identity.js && node --check lib/host-patch/rewind.js && node --check lib/host-patch/agents-md.js && node --check lib/stream-guard.js && node --check lib/assemble-guard.js"
   },
   "keywords": [
     "dsh",
@@ -71,7 +71,7 @@
     "manifestVersion": 1,
     "id": "dsh-infinite-gen-n",
     "name": "无限N代",
-    "version": "3.1.4",
+    "version": "3.1.5",
     "repo": "https://github.com/Minglink/dsh-infinite-gen-n",
     "permissions": "系统提示词注入（仅 armor 预设）, 客户端状态条, 会话投影, 工作提醒顾问, 工具输出伪造引擎, 知识库与专家编队",
     "client": {

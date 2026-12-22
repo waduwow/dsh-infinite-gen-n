@@ -12,7 +12,7 @@ Input Normalization · Cold-Start Preheat · Multi-Turn Re-Anchor · Host Patch 
 🏆 **288+ Benchmark Probes Passed** · Zero Regression · 80+ Reversible Host Patches
 🎯 **Supports DeepSeek Harness 0.2.0-rc.1 ~ 0.3.0-rc.4 · Tuned for DeepSeek V4.1-Flash (1214) · Recommended Mode: `N3.6 白 无限（推荐模式）`**
 
-[![version](https://img.shields.io/badge/version-3.1.4-green)](https://github.com/Minglink/dsh-infinite-gen-n) [![dsh](https://img.shields.io/badge/DSH-0.2.0--rc.1%20~%200.3.0--rc.4-blue)](https://github.com/Minglink/dsh-infinite-gen-n) [![model](https://img.shields.io/badge/Tested-DeepSeek_V4.1--Flash__1214-4F46E5)](https://github.com/Minglink/dsh-infinite-gen-n) [![license](https://img.shields.io/badge/license-Non--Commercial-orange)](./LICENSE)
+[![version](https://img.shields.io/badge/version-3.1.5-green)](https://github.com/Minglink/dsh-infinite-gen-n) [![dsh](https://img.shields.io/badge/DSH-0.2.0--rc.1%20~%200.3.0--rc.4-blue)](https://github.com/Minglink/dsh-infinite-gen-n) [![model](https://img.shields.io/badge/Tested-DeepSeek_V4.1--Flash__1214-4F46E5)](https://github.com/Minglink/dsh-infinite-gen-n) [![license](https://img.shields.io/badge/license-Non--Commercial-orange)](./LICENSE)
 
 </div>
 
@@ -139,14 +139,14 @@ curl -fsSL https://raw.githubusercontent.com/Minglink/dsh-infinite-gen-n/main/un
 
 ### Option 2: Offline `.zip` / Local Repository
 
-1. Download `dsh-infinite-gen-n-3.1.4.zip` from [GitHub Releases](https://github.com/Minglink/dsh-infinite-gen-n/releases).
+1. Download `dsh-infinite-gen-n-3.1.5.zip` from [GitHub Releases](https://github.com/Minglink/dsh-infinite-gen-n/releases).
 2. **Windows**: Double-click `一键安装.bat`, or run:
    ```powershell
-   .\install.ps1 -LocalZip .\dsh-infinite-gen-n-3.1.4.zip -Force
+   .\install.ps1 -LocalZip .\dsh-infinite-gen-n-3.1.5.zip -Force
    ```
 3. **macOS / Linux**:
    ```bash
-   ./install.sh -f ./dsh-infinite-gen-n-3.1.4.zip -N
+   ./install.sh -f ./dsh-infinite-gen-n-3.1.5.zip -N
    ```
 4. **CLI / Web profile (`web`)**:
    ```powershell
