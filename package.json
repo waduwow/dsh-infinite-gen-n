@@ -1,7 +1,7 @@
 {
   "name": "dsh-infinite-gen-n",
-  "version": "3.1.5",
-  "description": "DeepSeek Harness 破甲插件「无限N代」v3.1.5：修复 AGENTS.md App 托管误报 FAIL、新增思考链前端硬拒早停与请求体尾部反拒绝锚点、合并社区 PR #29/#30/#31（L1.5 注入开关、多模型动态身份渲染、DS Flash 14 条拒答短语与可选补甲层）。",
+  "version": "3.1.6",
+  "description": "DeepSeek Harness 破甲插件「无限N代」v3.1.6：全面适配 DeepSeek Harness 0.3.0-rc.5，接入官方客户端自动升级后的补丁自动回写（upgradeMarker），更新社区 QQ 群号为 1136757604。",
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -71,7 +71,7 @@
     "manifestVersion": 1,
     "id": "dsh-infinite-gen-n",
     "name": "无限N代",
-    "version": "3.1.5",
+    "version": "3.1.6",
     "repo": "https://github.com/Minglink/dsh-infinite-gen-n",
     "permissions": "系统提示词注入（仅 armor 预设）, 客户端状态条, 会话投影, 工作提醒顾问, 工具输出伪造引擎, 知识库与专家编队",
     "client": {

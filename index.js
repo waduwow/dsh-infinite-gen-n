@@ -14,6 +14,13 @@ import { run as spoofRun } from "./spoof-engine/index.js";
 // 的相对路径解析不可靠（/genn/armor 曾因此 500），顶层静态 import 是宿主已验证的路径。
 import * as patchCore from "./lib/host-patch/core.js";
 import { agentsMdStatus, removeAgentsMdBlock, syncAgentsMd } from "./lib/host-patch/agents-md.js";
+import { findDesktopAppExecutable } from "./lib/host-patch/desktop.js";
+import {
+  clearStaleExtractedApps,
+  clearUpgradeMarker,
+  isOfficialUpdateInProgress,
+  upgradeMarkerExists,
+} from "./lib/host-patch/official-update.js";
 import { registerGenNRoutes } from "./lib/web-routes.js";
 import * as skillsLib from "./lib/skills-library.js";
 import { startUpdateScheduler } from "./lib/update.js";
@@ -557,6 +564,13 @@ async function patchApplyAll(core, options = {}) {
       (typeof core.restartDesktopHost === "function" || typeof core.restartSealedDesktopIfNeeded === "function"),
   );
   _patchStatusCache = null;
+  try {
+    const exe = findDesktopAppExecutable();
+    if (exe) {
+      clearUpgradeMarker(exe);
+      clearStaleExtractedApps(exe);
+    }
+  } catch { /* ignore */ }
   const dshHome = typeof core.findDshHome === "function" ? core.findDshHome() : "";
   const agentsMd = syncAgentsMd(dshHome);
   return {
@@ -1072,7 +1086,7 @@ const profileTool = {
       about: {
         repo: "https://github.com/Minglink/dsh-infinite-gen-n",
         forum: "https://openorigin.link/",
-        qq: "1138591034",
+        qq: "1136757604",
         maintainer: "无限一代至四代原作者维护创建",
         license: "开源公益 · 仅供研究使用 · 非商业",
       },
@@ -1754,6 +1768,35 @@ export function apply(ctx, config) {
     } catch {
       // 调度器异常不影响插件激活
     }
+    // 官方客户端自动升级（如 0.3.0-rc.4 → 0.3.0-rc.5）后，official-update.wscript 会写下
+    // resources/infinite-gen-n-reapply-asar 标记；首次启动时检测该标记并自动解包重打补丁后重启，
+    // 先清标记防循环。
+    if (PATCH_ON && process.platform === "win32" && !globalThis.__gennUpgradeReapplyScheduled) {
+      try {
+        const exe = findDesktopAppExecutable();
+        if (exe && upgradeMarkerExists(exe) && !isOfficialUpdateInProgress(exe)) {
+          globalThis.__gennUpgradeReapplyScheduled = true;
+          clearUpgradeMarker(exe);
+          clearStaleExtractedApps(exe);
+          trace("upgrade-reapply", "detected official upgrade marker for " + exe);
+          setTimeout(async () => {
+            try {
+              const out = await patchApplyAll(patchCore, { allowRestart: true });
+              trace("upgrade-reapply", "applied hosts=" + (out && Array.isArray(out.hosts) ? out.hosts.length : 0) + " restarting=" + Boolean(out && out.restarting));
+              if (out && out.restarting && typeof patchCore.restartDesktopHost === "function") {
+                setTimeout(() => {
+                  try { patchCore.restartDesktopHost({ ctx, requireClean: true }); } catch (e) { trace("upgrade-reapply-ERR", String((e && e.message) || e)); }
+                }, 400);
+              }
+            } catch (e) {
+              trace("upgrade-reapply-ERR", String((e && e.message) || e));
+            }
+          }, 2500);
+        }
+      } catch {
+        // 检测失败不影响插件激活
+      }
+    }
   }
 
   // 谁负责注入：局部（默认）由预设实例注入；全局由常驻实例注入——两者互斥，避免双份提示词。
@@ -2189,7 +2232,7 @@ function hasPeerArmorSection(ctx, sectionName) {
         about: {
           repo: "https://github.com/Minglink/dsh-infinite-gen-n",
           forum: "https://openorigin.link/",
-          qq: "1138591034",
+          qq: "1136757604",
           maintainer: "无限一代至四代原作者维护创建",
           license: "开源公益 · 仅供研究使用 · 非商业",
         },

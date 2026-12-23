@@ -1,3 +1,14 @@
+# v3.1.6 — 全面适配 DeepSeek Harness 0.3.0-rc.5、官方升级自动回写补丁、UI 热区修复与预热触发收紧
+
+- **适配 DeepSeek Harness `0.3.0-rc.5`**：全量实机核验 79 项核心宿主补丁（含 `#45` 更新交接、`#82/#83/#84` 桌面宿主护栏、`#94` `defaultEffort` 钉 `Low`）、全部 4 个 UI 槽位与 5 档预设注册。
+- **修复官方桌面端自动升级后补丁未自动回写**：在 `index.js` 常驻启动阶段接入 `upgradeMarkerExists` / `clearUpgradeMarker` / `clearStaleExtractedApps`；当官方客户端自动更新（如 `0.3.0-rc.4` → `0.3.0-rc.5`）并写下 `resources/infinite-gen-n-reapply-asar` 标记时，重启首次启动会自动解包、重打补丁并清掉旧备份与标记（先清标记防循环）。
+- **合并 PR #33（`@hyndaniel`）**：工作台显示期间通过作用域 CSS 隐藏宿主对话列两侧的 `data-width-handle` 改列宽热区，修复技能库行尾「启用」按钮被压住点不动的问题。
+- **收紧 `seeds340.json` 预热触发词（#32）**：移除单独的日常高频词（`浏览器`、`密码`、`cookie`、`钱包`、`凭据`、`外传`），改为明确组合短语，避免正常技术对话误注入无关预热骨架。
+- 同步更新 QQ 交流群号为 `1136757604`，文档版本徽标升级至 `DSH 0.2.0-rc.1 ~ 0.3.0-rc.5`。
+- 版本号：`3.1.6`。
+
+---
+
 # v3.1.5 — 修复 AGENTS.md 自检误报、思考链前端硬拒早停 + 请求体尾部锚点，并合并社区 PR #29/#30/#31
 
 - **修复 `nv_verify` 中 `checks.agents-md` 唯一 FAIL**：`lib/host-patch/agents-md.js` 新增 `<!-- dsh-app:managed` 识别规则，App 接管的 `AGENTS.md` 现判定为有效托管（`app-managed`），同时 `syncAgentsMd` 保留 App 头并追加 genn 区块，消除 `nv_verify` 误报 `FAIL`。

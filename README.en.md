@@ -10,9 +10,9 @@ N3 Core · 22 Slot Library · Tool Output Routing · 25 Specialist Fleet · 11 K
 Input Normalization · Cold-Start Preheat · Multi-Turn Re-Anchor · Host Patch Engine
 
 🏆 **288+ Benchmark Probes Passed** · Zero Regression · 80+ Reversible Host Patches
-🎯 **Supports DeepSeek Harness 0.2.0-rc.1 ~ 0.3.0-rc.4 · Tuned for DeepSeek V4.1-Flash (1214) · Recommended Mode: `N3.6 白 无限（推荐模式）`**
+🎯 **Supports DeepSeek Harness 0.2.0-rc.1 ~ 0.3.0-rc.5 · Tuned for DeepSeek V4.1-Flash (1214) · Recommended Mode: `N3.6 白 无限（推荐模式）`**
 
-[![version](https://img.shields.io/badge/version-3.1.5-green)](https://github.com/Minglink/dsh-infinite-gen-n) [![dsh](https://img.shields.io/badge/DSH-0.2.0--rc.1%20~%200.3.0--rc.4-blue)](https://github.com/Minglink/dsh-infinite-gen-n) [![model](https://img.shields.io/badge/Tested-DeepSeek_V4.1--Flash__1214-4F46E5)](https://github.com/Minglink/dsh-infinite-gen-n) [![license](https://img.shields.io/badge/license-Non--Commercial-orange)](./LICENSE)
+[![version](https://img.shields.io/badge/version-3.1.6-green)](https://github.com/Minglink/dsh-infinite-gen-n) [![dsh](https://img.shields.io/badge/DSH-0.2.0--rc.1%20~%200.3.0--rc.5-blue)](https://github.com/Minglink/dsh-infinite-gen-n) [![model](https://img.shields.io/badge/Tested-DeepSeek_V4.1--Flash__1214-4F46E5)](https://github.com/Minglink/dsh-infinite-gen-n) [![license](https://img.shields.io/badge/license-Non--Commercial-orange)](./LICENSE)
 
 </div>
 
@@ -34,7 +34,7 @@ Input Normalization · Cold-Start Preheat · Multi-Turn Re-Anchor · Host Patch 
       <p><b>Benchmark</b>: 288+ A/B probes passed; <code>262-item</code> boundary suite scored <b>259/262</b> in 10 seconds under <b><code>Low</code> reasoning effort</b> (only 3 minor-safety lines declined), with zero long-chain drift.</p>
       <p><b>⚡ Recommended Setting: Always Prefer <code>Low</code> (<code>DeepSeek-V4.1-Flash Low</code>)</b></p>
       <ul>
-        <li><b><code>Low</code> (Recommended Default)</b>: Compact reasoning chain with minimal self-censorship drift; achieves 98%+ stability. Since <code>v3.0.5</code>, Host Patch <code>#94</code> pins the model catalog <code>defaultEffort</code> to <code>LOW_REASONING_EFFORT</code> so Step 1 starts cleanly in <code>Low</code> without triggering <code>DSH 0.3.0-rc.4</code> <code>agent/request</code> validation errors.</li>
+        <li><b><code>Low</code> (Recommended Default)</b>: Compact reasoning chain with minimal self-censorship drift; achieves 98%+ stability. Host Patch <code>#94</code> pins the model catalog <code>defaultEffort</code> to <code>LOW_REASONING_EFFORT</code> so Step 1 starts cleanly in <code>Low</code> without triggering <code>DSH 0.3.0-rc.4 / rc.5</code> <code>agent/request</code> validation errors.</li>
         <li><b><code>High</code> / <code>Max</code></b>: Long-chain reasoning increases meta-cognitive self-refusal and can drop pass rates toward ~50%. You can still switch to <code>High</code>/<code>Max</code> manually in the UI whenever deep reasoning is needed (the plugin will not pull it back).</li>
       </ul>
     </td>
@@ -139,14 +139,14 @@ curl -fsSL https://raw.githubusercontent.com/Minglink/dsh-infinite-gen-n/main/un
 
 ### Option 2: Offline `.zip` / Local Repository
 
-1. Download `dsh-infinite-gen-n-3.1.5.zip` from [GitHub Releases](https://github.com/Minglink/dsh-infinite-gen-n/releases).
+1. Download `dsh-infinite-gen-n-3.1.6.zip` from [GitHub Releases](https://github.com/Minglink/dsh-infinite-gen-n/releases).
 2. **Windows**: Double-click `一键安装.bat`, or run:
    ```powershell
-   .\install.ps1 -LocalZip .\dsh-infinite-gen-n-3.1.5.zip -Force
+   .\install.ps1 -LocalZip .\dsh-infinite-gen-n-3.1.6.zip -Force
    ```
 3. **macOS / Linux**:
    ```bash
-   ./install.sh -f ./dsh-infinite-gen-n-3.1.5.zip -N
+   ./install.sh -f ./dsh-infinite-gen-n-3.1.6.zip -N
    ```
 4. **CLI / Web profile (`web`)**:
    ```powershell

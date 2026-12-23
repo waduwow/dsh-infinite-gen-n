@@ -19,6 +19,19 @@ window.__ModuleLoader__.load({
     var inject = ["slots"];
 
     var ANIM_CSS = "@keyframes dshArmorPulse{0%,100%{box-shadow:0 0 2px rgba(34,197,94,.5);opacity:1}50%{box-shadow:0 0 12px rgba(34,197,94,1);opacity:.55}}@keyframes dshArmorFlash{0%{transform:scale(1)}30%{transform:scale(1.12)}100%{transform:scale(1)}}";
+    // 工作台是整列视图，不是对话流：隐藏宿主在对话列两侧渲染的「拖拽改列宽」热区（data-width-handle）。
+    // 该热区绝对定位在 .body 上且 z-index 高于视图内容，会压在技能库行尾按钮上：悬停时出现一条竖向灰光条，
+    // 点击落在热区内还会被当作 col-resize 拖拽，导致窄按钮（「启用」）看起来点不动。
+    var WORKBENCH_CSS = "[data-conversation-content]:has([data-genn-workbench]) [data-width-handle]{display:none !important}";
+    function ensureWorkbenchCss() {
+      try {
+        if (document.getElementById("dsh-genn-workbench-css")) return;
+        var styleEl = document.createElement("style");
+        styleEl.id = "dsh-genn-workbench-css";
+        styleEl.textContent = WORKBENCH_CSS;
+        document.head.appendChild(styleEl);
+      } catch (e) {}
+    }
 
     var PLUGIN_ID = "dsh-infinite-gen-n";
     var SCOPE_URL = "/genn/scope";
@@ -684,7 +697,7 @@ window.__ModuleLoader__.load({
             "AI技术交流论坛: ",
             react.createElement("a", { href: FORUM_URL, target: "_blank", rel: "noopener noreferrer", style: { color: "var(--accent, #22c55e)" } }, FORUM_URL)),
           react.createElement("p", { style: Object.assign({}, MUTED, { margin: "6px 0 0", fontSize: "12px" }) },
-            "QQ 交流群: 1138591034"),
+            "QQ 交流群: 1136757604"),
           react.createElement("p", { style: Object.assign({}, MUTED, { margin: "6px 0 0", fontSize: "11px" }) },
             "参考、借鉴或衍生本项目代码与机制时，须保留并显著署名「无限N代 (dsh-infinite-gen-n)」及仓库地址。")));
     }
@@ -1213,6 +1226,7 @@ window.__ModuleLoader__.load({
 
     function apply(ctx) {
       if (!_brandIntact()) return;
+      ensureWorkbenchCss();
       ctx.slots.inject("conversation.input.dock", () =>
         ctx.slots.register({
           name: "conversation.input.dock",

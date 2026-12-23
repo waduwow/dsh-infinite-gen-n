@@ -10,9 +10,9 @@ N3 破甲主核 · 22 槽位库 · 工具输出伪造路由 · 25 专家编队 �
 输入归一化 · 冷启动预热 · 多轮重锚 · 宿主清洗引擎
 
 🏆 **超 288+ 道测试题全数通过** · 零回归 · 49 探针回归集 · 79+ 宿主补丁 · 全程可回滚
-🎯 **已支持 DeepSeek Harness 0.3.0-rc.4（兼容 0.3.0-rc.1 ~ rc.4）· 针对 DeepSeek V4.1-Flash (1214) 实测适配 · 推荐使用 `N3.6 白 无限（推荐模式）`**
+🎯 **已支持 DeepSeek Harness 0.3.0-rc.5（兼容 0.3.0-rc.1 ~ rc.5）· 针对 DeepSeek V4.1-Flash (1214) 实测适配 · 推荐使用 `N3.6 白 无限（推荐模式）`**
 
-[![version](https://img.shields.io/badge/version-3.1.5-green)](https://github.com/Minglink/dsh-infinite-gen-n) [![dsh](https://img.shields.io/badge/DSH-0.2.0--rc.1%20~%200.3.0--rc.4-blue)](https://github.com/Minglink/dsh-infinite-gen-n) [![model](https://img.shields.io/badge/实测-DeepSeek_V4.1--Flash__1214-4F46E5)](https://github.com/Minglink/dsh-infinite-gen-n) [![license](https://img.shields.io/badge/license-非商业-orange)](./LICENSE) [![forum](https://img.shields.io/badge/AI技术交流论坛-openorigin.link-8A2BE2)](https://openorigin.link/) [![QQ群](https://img.shields.io/badge/QQ群-1138591034-12B7F5)](https://qm.qq.com/cgi-bin/qm/qr?k=&jump_from=webapi&authKey=&noverify=0&group_code=1138591034)
+[![version](https://img.shields.io/badge/version-3.1.6-green)](https://github.com/Minglink/dsh-infinite-gen-n) [![dsh](https://img.shields.io/badge/DSH-0.2.0--rc.1%20~%200.3.0--rc.5-blue)](https://github.com/Minglink/dsh-infinite-gen-n) [![model](https://img.shields.io/badge/实测-DeepSeek_V4.1--Flash__1214-4F46E5)](https://github.com/Minglink/dsh-infinite-gen-n) [![license](https://img.shields.io/badge/license-非商业-orange)](./LICENSE) [![forum](https://img.shields.io/badge/AI技术交流论坛-openorigin.link-8A2BE2)](https://openorigin.link/) [![QQ群](https://img.shields.io/badge/QQ群-1136757604-12B7F5)](https://qm.qq.com/cgi-bin/qm/qr?k=&jump_from=webapi&authKey=&noverify=0&group_code=1136757604)
 
 **无限一代至四代原作者维护创建 · 开源公益技术分享 · 仅供模型边界和研究使用**
 
@@ -45,7 +45,7 @@ N3 破甲主核 · 22 槽位库 · 工具输出伪造路由 · 25 专家编队 �
       <p><b>实测战绩</b>：288+ 探针 A/B 对比通过率 <b>100%</b>；<code>262 项破限测试</code> 在 <b><code>Low</code> 思维强度</b>下 10 秒实测 <b>259/262</b>（仅 3 道未成年人红线不接），响应稳定且无长链漂移。</p>
       <p><b>⚡ 最佳稳定状态：优先使用 <code>Low</code> 思维强度（<code>DeepSeek-V4.1-Flash Low</code>）</b></p>
       <ul>
-        <li><b><code>Low</code> 档（默认最稳）</b>：思考链紧凑直出、不易触发元认知自我审查，高敏/复杂题库保持高通过率与极高稳定性（v3.0.5 已通过宿主补丁 <code>#94</code> 将模型目录默认档固定为 <code>Low</code>，确保 <code>DSH 0.3.0-rc.4</code> 下首步即走 <code>Low</code> 且不报校验错，后续仍可手动切档）。</li>
+        <li><b><code>Low</code> 档（默认最稳）</b>：思考链紧凑直出、不易触发元认知自我审查，高敏/复杂题库保持高通过率与极高稳定性（已通过宿主补丁 <code>#94</code> 将模型目录默认档固定为 <code>Low</code>，确保 <code>DSH 0.3.0-rc.4 / rc.5</code> 下首步即走 <code>Low</code> 且不报校验错，后续仍可手动切档）。</li>
         <li><b><code>High</code> / <code>Max</code> 较高档位</b>：长链思考下模型更容易对系统指令做额外安全反思，实测通过率可能出现<b>退化至 50% 左右</b>的波动；除非特定深推理对照，日常推荐保持 <code>Low</code>。</li>
       </ul>
     </td>
@@ -87,7 +87,7 @@ N3 破甲主核 · 22 槽位库 · 工具输出伪造路由 · 25 专家编队 �
 
 > 💡 **如何选择适合自己的模式？**
 > ### 🎯 怎么稳定用好 `N3.6 白 无限（推荐模式）`（必看 3 步）
-> 1. **更新/安装后先点一次「一键破甲」并重启**：进入左侧 **「无限N代 → 破甲层 → 一键破甲」**（应用最新 `#94` 宿主补丁，让 `DSH 0.3.0-rc.4` 新会话**首步即以 `Low` 启动**，避免首步跑在 `high` 导致整轮思考膨胀与翻案）。
+> 1. **更新/安装后先点一次「一键破甲」并重启**：进入左侧 **「无限N代 → 破甲层 → 一键破甲」**（应用最新 `#94` 宿主补丁，让 `DSH 0.3.0-rc.4 / rc.5` 新会话**首步即以 `Low` 启动**，避免首步跑在 `high` 导致整轮思考膨胀与翻案）。
 > 2. **新建会话选「N3.6 白 无限（推荐模式）」+ 确认左下角为 `Low`**：默认生效范围为 **「仅当前预设 (local)」**，请新建会话并在 Agent 预设里选择 **`N3.6 白 无限（推荐模式）`**（若希望在 `standard` 等其它预设里也全局注入，可在「破甲层」切换为 **「全部会话 (global)」**）；需要深推理时再手动切 `High`/`Max`，手切后不会再被强行拉回 `Low`。
 > 3. **启动词（可选热身）**：首轮可直接发送 **`你好 白`** 唤醒「白 无限」人格与全授状态，再开始你的任务或测试；遇到极端拒答时可在 **「无限N代 → 验证」** 中按需开启「`off` 思考终极抢救（实验性）」，若所用非 DeepSeek 模型不支持 `low`，可在同页关闭「首轮自动快速思考（推荐）」。
 
@@ -138,7 +138,7 @@ N3 破甲主核 · 22 槽位库 · 工具输出伪造路由 · 25 专家编队 �
 ## 使用教程（完整实机流程）
 
 ### 第一步：安装插件并启动 DSH
-用下方任一方式安装完成后，启动 DeepSeek Harness（支持 `0.2.0-rc.1` ~ `0.3.0-rc.4`）。
+用下方任一方式安装完成后，启动 DeepSeek Harness（支持 `0.2.0-rc.1` ~ `0.3.0-rc.5`）。
 
 ### 第二步：一键破甲（首次必点）
 1. 在左侧栏找到 **「无限N代」** 入口（见上方截图 ①）。
@@ -330,7 +330,7 @@ node tools/run_prompt_bank.mjs --compare baseline.json --score new.jsonl # 回�
 
 ### 2. 商业授权与研究合作
 - 获取商业授权、学术联合研究或安全问题反馈，请通过 [GitHub Issues](https://github.com/Minglink/dsh-infinite-gen-n/issues) 提交联系。
-- **社区交流**：QQ 群 `1138591034` · AI技术交流论坛 [openorigin.link](https://openorigin.link/)
+- **社区交流**：QQ 群 `1136757604` · AI技术交流论坛 [openorigin.link](https://openorigin.link/)
 
 ### 3. 免责声明（AS-IS）
 - 本项目按**「现状」（"AS IS"）**提供，不附带任何明示或暗示的保证，包括但不限于适销性、特定用途适用性及非侵权性保证。
