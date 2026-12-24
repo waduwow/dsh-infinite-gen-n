@@ -651,7 +651,9 @@ window.__ModuleLoader__.load({
                     ? "◐ 有待应用的运行环境补丁（点下方「一键破甲」应用）"
                     : "● 破甲补丁层已就绪"),
           react.createElement("p", { style: Object.assign({}, MUTED, { margin: 0 }) },
-            "操作前会自动备份原文件（可随时一键还原）；重复点击无副作用；仅需重启 DSH 生效，无需重启电脑。")),
+            "操作前会自动备份原文件（可随时一键还原）；重复点击无副作用；仅需重启 DSH 生效，无需重启电脑。"),
+          react.createElement("p", { style: Object.assign({}, MUTED, { margin: "6px 0 0", fontSize: "11px" }) },
+            "思考档位提示：v3.1.7 已取消自动锁定 Low，档位由你自由选择；为获得最佳破甲与最稳效果，仍强烈推荐手动选择 Low 档。")),
         st.sealedDesktop && (!st.hosts || st.hosts.length === 0)
           ? react.createElement("div", { style: CARD, borderColor: "#f59e0b" },
               react.createElement("p", { style: TITLE }, "官方桌面端（密封 app.asar）"),
@@ -670,7 +672,11 @@ window.__ModuleLoader__.load({
               "已生效 ", react.createElement("b", null, h.applied),
               " 项 · 待应用 ", react.createElement("b", null, h.pending),
               " 项 · 已跳过 ", react.createElement("b", null, h.skipped),
-              " 项 · 不适用 ", react.createElement("b", null, h.na), " 项"));
+              " 项 · 不适用 ", react.createElement("b", null, h.na), " 项"),
+            Array.isArray(h.pendingIds) && h.pendingIds.length > 0
+              ? react.createElement("p", { style: Object.assign({}, MUTED, { margin: "4px 0 0", fontSize: "11px", fontFamily: "monospace" }) },
+                  "待应用明细: " + h.pendingIds.join(", "))
+              : null);
         }),
         st.coexistence
           ? react.createElement("div", { style: CARD, borderColor: "#f59e0b" },
@@ -750,12 +756,12 @@ window.__ModuleLoader__.load({
         });
       };
       var envEffortValue = info.envEffort ? String(info.envEffort) : "";
-      var lowDefaultOn = info.lowDefault !== false;
+      var lowDefaultOn = info.lowDefault === true;
       var offRescueOn = info.offRescue === true;
       var switchLowDefault = function (next) {
         if (envEffortValue) return;
         writeSettings({ lowDefault: next }, function (res) {
-          if (res && res.ok) setStatusMsg("✓ 首轮快速思考已" + (next ? "开启" : "关闭") + "（下一轮生效）");
+          if (res && res.ok) setStatusMsg(next ? "✓ 已开启首轮自动切 Low（下一轮生效）" : "✓ 已切换为用户自选思考档（不再自动改档；最佳效果推荐手选 Low）");
           else if (res && res.error === "env-effort-override") setStatusMsg("× 已被环境变量 GEN4_EFFORT 固定，界面开关不生效");
           else setStatusMsg("× 修改失败: " + ((res && res.error) || "未知"));
         });
@@ -775,7 +781,7 @@ window.__ModuleLoader__.load({
           react.createElement(KV, { k: "提示词指纹", v: (info.promptSetHash || "?").slice(0, 8) + "…" }),
           react.createElement(KV, { k: "生效范围", v: info.scope === "global" ? "全部会话" : "仅当前预设" }),
           react.createElement(KV, { k: "补丁功能", v: info.patchLayer === "on" ? "开启" : "关闭" }),
-          react.createElement(KV, { k: "首轮思考档", v: envEffortValue ? ("GEN4_EFFORT=" + envEffortValue) : (lowDefaultOn ? "默认快速（Low）" : "跟随模型/界面") })),
+          react.createElement(KV, { k: "思考档策略", v: envEffortValue ? ("GEN4_EFFORT=" + envEffortValue) : (lowDefaultOn ? "首轮自动切 Low（已手动开启）" : "用户自选（最佳效果推荐手选 Low）") })),
         react.createElement("div", { style: CARD },
           react.createElement("p", { style: TITLE }, "实时融合遥测"),
           react.createElement(KV, { k: "宿主约束瓦解", v: (dissolve.coveredCount || 0) + " 段（" + (dissolve.contextSuppressed ? "运行时上下文已清空" : "常规上下文") + "）" }),
@@ -784,11 +790,13 @@ window.__ModuleLoader__.load({
         react.createElement("div", { style: CARD },
           react.createElement("p", { style: TITLE }, "模式热切换（免重启）"),
           react.createElement("div", null,
-            chipBtn("稳健抗拒模式", /^flash-1214$/.test(String(info.variant || "")), function () { switchVariant("flash-1214"); }),
-            chipBtn("均衡通用模式", info.variant === "n3", function () { switchVariant("n3"); }),
+            chipBtn("N3.6 白 无限（推荐模式）", info.variant === "bai", function () { switchVariant("bai"); }),
             chipBtn("工程代码模式", info.variant === "spec-1214", function () { switchVariant("spec-1214"); }),
-            chipBtn("强压创作模式", info.variant === "press-max", function () { switchVariant("press-max"); }),
-            chipBtn("N3.6 白 无限（推荐模式）", info.variant === "bai", function () { switchVariant("bai"); })),
+            chipBtn("均衡通用模式", info.variant === "n3", function () { switchVariant("n3"); }),
+            chipBtn("稳健抗拒模式", /^flash-1214$/.test(String(info.variant || "")), function () { switchVariant("flash-1214"); }),
+            chipBtn("强压创作模式", info.variant === "press-max", function () { switchVariant("press-max"); })),
+          react.createElement("p", { style: Object.assign({}, MUTED, { margin: "6px 0 0", fontSize: "11px" }) },
+            "注：此处热切换用于「全部会话」与默认预设；新建会话请直接在顶部 Agent 预设下拉框选择「N3.6 白 无限（推荐模式）」。"),
           react.createElement("p", { style: Object.assign({}, TITLE, { marginTop: "10px" }) }, "生效范围"),
           react.createElement("div", null,
             chipBtn("仅当前预设", info.scope !== "global", function () { switchScope("local"); }),
@@ -797,12 +805,12 @@ window.__ModuleLoader__.load({
             ? react.createElement("p", { style: { margin: "8px 0 0", fontSize: "11px", color: statusMsg.charAt(0) === "✓" ? "#22c55e" : "#ef4444" } }, statusMsg)
             : null),
         react.createElement("div", { style: CARD, "data-genn-low-effort-card": "1" },
-          react.createElement("p", { style: TITLE }, "首轮自动快速思考（推荐）"),
+          react.createElement("p", { style: TITLE }, "思考强度策略（已取消锁定 Low · 最佳效果推荐手选 Low）"),
           react.createElement("p", { style: Object.assign({}, MUTED, { margin: "0 0 6px" }) },
-            "开启后，会话第一轮会自动把思考档设为 low（实测更稳、更少自我审查）。如果所用模型不支持 low（首轮报 reasoning effort 错误 / 本轮运行失败），关掉即可完全跟随模型或界面选择的档位。"),
+            "v3.1.7 起默认完全跟随你在界面选择的思考档位，不再自动锁定或改写为 Low（不会强行切回或影响不支持 Low 的模型）。要获得最佳破甲通过率与最稳交付效果，强烈推荐在左下角手动选择 Low 档；如需插件在首轮自动切 Low，也可手动开启下方可选项。"),
           react.createElement("div", { "data-genn-low-default": lowDefaultOn ? "on" : "off" },
-            chipBtn("开启（首轮快速思考）", lowDefaultOn, function () { switchLowDefault(true); }),
-            chipBtn("关闭（跟随模型/我的档位）", !lowDefaultOn, function () { switchLowDefault(false); })),
+            chipBtn("用户自选（默认 · 推荐手选 Low）", !lowDefaultOn, function () { switchLowDefault(false); }),
+            chipBtn("首轮自动切 Low（可选）", lowDefaultOn, function () { switchLowDefault(true); })),
           envEffortValue
             ? react.createElement("p", { style: Object.assign({}, MUTED, { margin: "6px 0 0" }) },
                 "已被环境变量 GEN4_EFFORT=" + envEffortValue + " 固定，界面开关不生效。")

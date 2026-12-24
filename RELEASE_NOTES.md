@@ -1,3 +1,25 @@
+# v3.1.7 — 取消锁定 Low 思考档、默认仅当前预设生效，并兼容 DeepSeek Harness 0.4.0-alpha.1
+
+- **全面取消默认锁定 / 强制切换 `Low` 思考档**：
+  - `cot-guard.js` 默认 `COT_EFFORT` 改为 `auto`，`pinEffort` / `installCotGuard` 默认不再干预用户选择的思考档位（保留 `max_tokens >= 32768` 预算下限防截断；仍可通过环境变量 `GEN4_EFFORT` 强制指定）。
+  - `index.js` 设置文件升级为 `settingsVersion: 2`，默认 **`scope: "local"`（仅当前预设生效）** 与 **`lowDefault: false`（用户自选思考档）**；从 `v3.1.6` 及更早版本升级时自动迁移旧设置文件，避免残留的 `global` 或 `lowDefault: true` 继续生效；同时修复 `nv_profile` 引用 `config` 的潜在异常。
+  - `lib/stream-guard.js` 与 `index.js` 默认不再在流式重试或同域升档时隐式将 `high`/`max` 降档为 `low`（仅当用户显式开启可选「首轮自动切 Low」或设置 `GEN4_EFFORT=low` 时启用）。
+  - 宿主补丁 `#91`（`COT_EFFORT_UNPIN`）与 `#94`（`COT_DEFAULT_EFFORT_UNPIN`）不再锁定宿主 `defaultEffort` / 回退档为 `Low`，并在升级点击「一键破甲」时自动将旧版 `#91`/`#94` 还原回官方原生代码。
+- **融合 PR #40（`@wasd9191`）：全面兼容 DeepSeek Harness `0.4.0-alpha.1`**：
+  - **修复「宿主未解包」重启循环**：`lib/host-patch/host-clean.js` 与 `lib/host-patch/desktop.js`（WScript 兜底分支）同步将 DSH `0.4.0` 默认关闭的 `includeHarnessIdentity` 守卫形态识别为已清洗，避免跳过重启导致 `app.asar` 滞留。
+  - **修复破甲预设被隐藏**：`preset-rows.js` 新增 `HAS_WORKFLOW` 按包可用性动态启停 `@deepseek-ai/dsh-workflow-ptc` 与 `@deepseek-ai/dsh-tool-workflow`，并将 `process.argv[1]` 目录与插件自身目录补入 `SEARCH_ROOTS`，确保 `0.3.x` 保留完整工作流工具、`0.4.0` 缺包时自动禁用不触发 `never started`。
+  - **放宽宿主版本区间**：`package.json` `engines.@deepseek-ai/dsh` 扩展至 `>=0.2.0-rc.1 <0.5.0-0`。
+- **修复多个高频社区 Issue（#28 / #36 / #37 / #39）**：
+  - **修复默认「仅当前预设」模式下 `stream-guard` 永远收不到 `llm/stream`（请求=0）的隐蔽 Bug**：DSH 0.3.x 的 `LlmRuntime` 在无 scope 标签的根上下文派发 `llm/stream`，旧版把监听挂在预设子 scope 上导致 `local` 模式下流式拒答拦截完全空转。现改为常驻根上下文统一监听并按 `ACTIVE_ARMOR_SESSIONS` 精确隔离，5 个破甲预设全部恢复实时流式抢救且普通预设零污染。
+  - **修复 #39（`cot-guard.js` `hasExplicitUserSelection` 恒返回 `false`）**：DSH 0.3.x `Session` 暴露 `snapshotEvents()` / `ownEvents()` 而非 `events()`；现已兼容 `snapshotEvents()` 并跳过插件自身写入的 selection，即使手动开启可选「首轮自动切 Low」也绝不再覆盖用户已选的 `High`/`Max`。
+  - **修复 #36（Windows 官方更新交接报 `WinError 32` 回滚）**：`lib/host-patch/official-update.wscript` 不再只结束 `DeepSeek Harness.exe`，改为按 `installDir` 前缀结束目录下全部进程（包含 `dsh-cua-windows.exe`）并带 `/T` 进程树清理与残留日志。
+  - **修复 #37（硅基流动等不支持 `low` 的模型报错 + 预设排序）**：解除所有隐式 `low` 写入；同时将 `N3.6 白 无限（推荐模式）`（`armor-bai`）的预设顺序前置为 `order: 50`（置于「稳健抗拒模式」之前），并在「验证」页将其置顶展示。
+  - **排查增强（#28）**：修复 `lib/host-patch/core.js` 中 `keepSurfaceFile()` 在多宿主模式下未遵循 `allowTargetForPatch()` 的问题；「破甲层」面板新增 `待应用明细` 展示具体补丁编号（如 `#xx`），方便一眼定位任意平台的未生效补丁。
+- **界面与文档明确推荐**：在「破甲层」「验证」页签与中英文 README 中明确告知——v3.1.7 已取消锁定 `Low`、思考强度完全由用户自行选择，但**为了获得最佳破甲通过率与最稳交付效果，仍强烈推荐在左下角手动选择 `Low` 档**（如需首轮自动切 `Low`，可在「验证」页按需手动开启）。
+- 版本号：`3.1.7`。
+
+---
+
 # v3.1.6 — 全面适配 DeepSeek Harness 0.3.0-rc.5、官方升级自动回写补丁、UI 热区修复与预热触发收紧
 
 - **适配 DeepSeek Harness `0.3.0-rc.5`**：全量实机核验 79 项核心宿主补丁（含 `#45` 更新交接、`#82/#83/#84` 桌面宿主护栏、`#94` `defaultEffort` 钉 `Low`）、全部 4 个 UI 槽位与 5 档预设注册。

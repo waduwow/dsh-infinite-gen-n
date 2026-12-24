@@ -37,3 +37,17 @@ test("upgradeMarker lifecycle detects, clears marker and cleans stale extracted 
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("Issue #36: official-update.wscript is strictly ASCII and terminates all processes under installDir (including dsh-cua-windows.exe)", () => {
+  const scriptPath = path.resolve(import.meta.dirname, "..", "lib", "host-patch", "official-update.wscript");
+  const body = fs.readFileSync(scriptPath, "utf8");
+  for (let i = 0; i < body.length; i += 1) {
+    assert.ok(body.charCodeAt(i) <= 127, `non-ASCII char at index ${i} breaks Patch #45 ASCII gate`);
+  }
+  // Must NOT restrict WMI query to Name = 'DeepSeek Harness.exe' (which missed dsh-cua-windows.exe and caused WinError 32)
+  assert.doesNotMatch(body, /WHERE Name = 'DeepSeek Harness\.exe'/i);
+  assert.match(body, /WHERE ExecutablePath IS NOT NULL/);
+  assert.match(body, /isUnderInstallDir/);
+  assert.match(body, /taskkill\.exe \/F \/T \/PID/);
+  assert.match(body, /left-detail/);
+});

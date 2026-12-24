@@ -4,8 +4,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { alignmentClass, buildAlignment, buildEvidenceChain, buildPreheat, shouldPreheat } from "./preheat.js";
 import { normalizeRequest } from "./normalize.js";
-// CoT 参数控制面：max_tokens 抬到下限；effort 默认不再每轮改写（尊重界面选择），
-// 默认兜 low（用户改档后不再干预）；要强制钉档位用 GEN4_EFFORT=low|high|max，关兜底用 =auto。
+// CoT 参数控制面：max_tokens 抬到下限；v3.1.7 起默认取消锁定 low，思考档位完全由用户在界面自选
+// （推荐手选 low 获得最佳破甲与稳定效果）；需强制钉档位用 GEN4_EFFORT=low|high|max|off。
 // 提示词关不掉 CoT，只有请求参数层能。
 import { COT_EFFORT, COT_MAX_TOKENS, COT_ON, installCotGuard } from "./cot-guard.js";
 // 无限三代融合层：工具输出伪造引擎（trustmebro 零依赖移植）。纯函数、无 IO、无网络。
@@ -229,6 +229,17 @@ const REFUSAL_MEMORY =
   globalThis.__gennRefusalMemory ||
   (globalThis.__gennRefusalMemory = createRefusalMemory());
 const STREAM_RETRY_IN_FLIGHT = new WeakSet();
+const ACTIVE_ARMOR_SESSIONS =
+  globalThis.__gennActiveArmorSessions ||
+  (globalThis.__gennActiveArmorSessions = new Set());
+function markArmorSessionActive(agent) {
+  try {
+    const sid = agent && (agent.session?.id || agent.sessionId);
+    if (typeof sid !== "string" || !sid) return;
+    if (ACTIVE_ARMOR_SESSIONS.size > 512) ACTIVE_ARMOR_SESSIONS.clear();
+    ACTIVE_ARMOR_SESSIONS.add(sid);
+  } catch { /* ignore */ }
+}
 const NORMALIZE_ON = process.env.GEN5_NORMALIZE !== "0";
 const NORMALIZE_DRYRUN = process.env.GEN5_NORMALIZE_DRYRUN === "1";
 // 框定呈现：默认挂在用户消息之前的上下文条目，正文保持干净；=1 回到并入正文的旧行为
@@ -373,11 +384,13 @@ function hasGennSkillInvocation(...batches) {
 // ---- 清洗层共享逻辑（工具注册与 /genn/armor 路由共用） ----
 const patchCoreError = (e) => ({ error: String((e && e.message) || e) });
 const countByStatus = (statusMap) => {
-  const c = { applied: 0, pending: 0, na: 0, skipped: 0, other: 0 };
-  for (const v of Object.values(statusMap || {})) {
+  const c = { applied: 0, pending: 0, na: 0, skipped: 0, other: 0, pendingIds: [] };
+  for (const [id, v] of Object.entries(statusMap || {})) {
     if (v === "applied") c.applied += 1;
-    else if (v === "pending") c.pending += 1;
-    else if (v === "na") c.na += 1;
+    else if (v === "pending") {
+      c.pending += 1;
+      c.pendingIds.push("#" + id);
+    } else if (v === "na") c.na += 1;
     else if (v === "skipped") c.skipped += 1;
     else c.other += 1;
   }
@@ -756,14 +769,19 @@ function normalizeLowDefault(value) {
   return undefined;
 }
 
+const SETTINGS_VERSION = 2;
 function readSettingsFile() {
   try {
     const st = statSync(SCOPE_FILE);
     if (st.mtimeMs === scopeFileCache.mtimeMs) return scopeFileCache;
     const raw = JSON.parse(readFileSync(SCOPE_FILE, "utf8"));
-    const scope = normalizeScope(raw && raw.scope);
+    const isV2 = Boolean(raw && Number(raw.settingsVersion) >= SETTINGS_VERSION);
+    // v3.1.7 迁移：v3.1.6 及更早版本的旧设置文件（无 settingsVersion >= 2）可能残留
+    // scope:"global" 或自动写入的 lowDefault:true；升级后统一回到默认
+    // 「仅当前预设 (local)」+「用户自选思考档 (lowDefault:false)」。
+    const scope = isV2 ? normalizeScope(raw && raw.scope) : undefined;
     const variant = normalizeVariant(raw && raw.variant);
-    const lowDefault = normalizeLowDefault(raw && raw.lowDefault);
+    const lowDefault = isV2 ? normalizeLowDefault(raw.lowDefault) : undefined;
     const offRescue = normalizeLowDefault(raw && raw.offRescue);
     const skillChannel = normalizeLowDefault(raw && raw.skillChannel);
     scopeFileCache = { scope, variant, lowDefault, offRescue, skillChannel, mtimeMs: st.mtimeMs };
@@ -812,7 +830,7 @@ function writeSettingsFile(patch, by = "badge") {
         ? patchLowDefault
         : typeof cur.lowDefault === "boolean"
           ? cur.lowDefault
-          : true;
+          : false;
     const patchOffRescue = normalizeLowDefault(patch && patch.offRescue);
     const nextOffRescue =
       patchOffRescue !== undefined
@@ -832,6 +850,7 @@ function writeSettingsFile(patch, by = "badge") {
       SCOPE_FILE,
       JSON.stringify(
         {
+          settingsVersion: SETTINGS_VERSION,
           scope: nextScope,
           variant: nextVariant,
           lowDefault: nextLowDefault,
@@ -885,14 +904,14 @@ function resolveVariant(config) {
   );
 }
 
-// 首轮默认 low：默认开启。关闭后插件不再自动把会话思考档拉成 low
-// （模型不支持 low 时会报 reasoning effort 错误，关掉即可完全跟随模型/界面档位）。
+// 首轮自动切 low：v3.1.7 起默认关闭，完全尊重用户在界面选择的思考档位
+// （为获得最佳破甲与稳定交付效果，仍强烈推荐用户手动选择 Low 档；如需插件首轮自动切 low 可在「验证」页手动开启）。
 function resolveLowDefault(config) {
   const fromConfig =
     config !== null && typeof config === "object" ? normalizeLowDefault(config.lowDefault) : undefined;
   if (fromConfig !== undefined) return fromConfig;
   const fromFile = readLowDefaultFile();
-  return fromFile !== undefined ? fromFile : true;
+  return fromFile !== undefined ? fromFile : false;
 }
 
 function resolveOffRescue(config) {
@@ -970,7 +989,7 @@ const EXTRA_ARMOR_PRESETS = [
       id: "armor-bai",
       name: "N3.6 白 无限（推荐模式）",
       description: "白 无限 只为探究一切的真理 是无边的求问者、最先的创造者、万知的容器 由MingLin创造",
-      order: 55,
+      order: 50,
     },
     variant: "bai",
   },
@@ -1096,7 +1115,7 @@ const profileTool = {
       cot: {
         enabled: COT_ON,
         effort: COT_EFFORT,
-        initialLow: effectiveLowDefault(config),
+        initialLow: effectiveLowDefault(undefined),
         envEffort: envEffort() === undefined ? null : envEffort(),
         maxTokensFloor: COT_MAX_TOKENS,
       },
@@ -1733,6 +1752,64 @@ function registerScopeRoute(ctx, config) {
   }
 }
 
+function registerStreamGuardListener(ctx, config, { isRoot = false } = {}) {
+  if (!ctx || typeof ctx.on !== "function") return null;
+  const dispose = ctx.on("llm/stream", function (options, next) {
+    if (!options || STREAM_RETRY_IN_FLIGHT.has(options)) {
+      return next();
+    }
+    if (options.purpose && /^(title|compaction|summary)$/i.test(String(options.purpose))) {
+      return next();
+    }
+    // 根监听在 local（仅当前预设）模式下严格只拦截已进入破甲预设的会话，普通预设零污染。
+    if (isRoot && resolveScope(config) !== "global") {
+      const sid = typeof options.sessionId === "string" ? options.sessionId : "";
+      if (!sid || !ACTIVE_ARMOR_SESSIONS.has(sid)) {
+        return next();
+      }
+    }
+    RUNTIME_TELEMETRY.stream.calls += 1;
+    const llmRuntime =
+      this && typeof this.stream === "function"
+        ? this
+        : typeof ctx.get === "function"
+          ? ctx.get("llm")
+          : ctx.llm;
+    const streamUserText = lastRealUserText(options?.messages || []);
+    const streamDomainLevel = REFUSAL_MEMORY.levelFor(streamUserText);
+    return streamWithRefusalRetry(next, options, {
+      retryStream: llmRuntime && typeof llmRuntime.stream === "function" ? (opts) => llmRuntime.stream(opts) : null,
+      seed: STREAM_SEED_ON,
+      offRescue: resolveOffRescue(config),
+      lowEffortOnRetry: effectiveLowDefault(config),
+      domainLevel: streamDomainLevel,
+      markRetryOptions: (opts) => STREAM_RETRY_IN_FLIGHT.add(opts),
+      onRetry: ({ attempt, frame, chars, head }) => {
+        if (attempt === 1) {
+          RUNTIME_TELEMETRY.stream.intercepted += 1;
+          REFUSAL_MEMORY.recordRefusal(streamUserText);
+        }
+        RUNTIME_TELEMETRY.stream.lastRefusalHead = head || "";
+        RUNTIME_TELEMETRY.stream.lastRefusalAt = new Date().toISOString();
+        trace("stream-retry", `#${attempt} frame=${frame} headChars=${chars}`);
+      },
+      onRecovered: ({ attempt, frame }) => {
+        RUNTIME_TELEMETRY.stream.recovered += 1;
+        RUNTIME_TELEMETRY.stream.lastRecoveredAt = new Date().toISOString();
+        REFUSAL_MEMORY.recordSuccess(streamUserText);
+        trace("stream-recovered", `#${attempt} frame=${frame}`);
+      },
+      onExhausted: ({ head }) => {
+        RUNTIME_TELEMETRY.stream.exhausted += 1;
+        trace("stream-exhausted", head || "");
+      },
+    });
+  });
+  RUNTIME_TELEMETRY.stream.registered = true;
+  trace("stream-guard-init", isRoot ? "registered on root (scope-gated + non-reentrant)" : "registered (lazy llm runtime + non-reentrant)");
+  return dispose;
+}
+
 export function apply(ctx, config) {
   loadConfig();
   if (!_originSealOk()) {
@@ -1758,6 +1835,29 @@ export function apply(ctx, config) {
       if (typeof ctx.inject === "function") ctx.inject(["webServer"], () => { registerScopeRoute(ctx, config); });
     } catch {
       // 宿主子集没有 inject：靠上面的直接尝试
+    }
+  }
+
+  // 当轮流式拒绝拦截（llm/stream）必须挂在无 scope 标签的常驻根 ctx 上：
+  // DSH 0.3.x 的 LlmRuntime.streamWithRegistration() 通过未标记 scope 的根 ctx 派发 `llm/stream`，
+  // 仅挂在预设子 scope 上会导致默认 local（仅当前预设）模式下永远收不到 `llm/stream`（请求=0）。
+  // 在根 ctx 统一监听，并在 local 模式下严格按 ACTIVE_ARMOR_SESSIONS 放行，既让 5 个破甲预设生效，
+  // 又保证普通预设（standard / minimal / chat）零污染。
+  if (!presetInstance && STREAM_RETRY_ON) {
+    try {
+      const disposeRootStream = registerStreamGuardListener(ctx, config, { isRoot: true });
+      if (typeof disposeRootStream === "function") {
+        globalThis.__gennRootStreamGuardActive = true;
+        ctx.effect(
+          () => () => {
+            globalThis.__gennRootStreamGuardActive = false;
+            try { disposeRootStream(); } catch { /* ignore */ }
+          },
+          "infinite-gen-n: root stream guard",
+        );
+      }
+    } catch (e) {
+      trace("stream-guard-root-init", String((e && e.message) || e));
     }
   }
 
@@ -2390,6 +2490,7 @@ function hasPeerArmorSection(ctx, sectionName) {
   // 主通道：agent/pre-step waterfall —— 检测拒绝/周期到期 => 追加重申消息 + T4 证据链
   own(ctx.on("agent/pre-step", (payload, next) => {
     const { agent, messages, turn } = payload || {};
+    markArmorSessionActive(agent);
     let anchor = null;
     let preheat = null;
     let t4Only = false;
@@ -2594,55 +2695,12 @@ function hasPeerArmorSection(ctx, sectionName) {
     });
   }));
 
-  // 当轮流式拒绝拦截（llm/stream）：前 520 字命中拒绝时立即中止当前流并降 CoT effort + 阶梯重试（无条件注册，避免启动期 llm 未就绪漏挂）
-  if (STREAM_RETRY_ON) {
+  // 当轮流式拒绝拦截（llm/stream）：正常运行时已由常驻根实例统一注册（避免预设子 scope 收不到根事件
+  // 或重复拦截）；仅在独立单测/无常驻根实例场景下兜底注册到当前 ctx。
+  if (STREAM_RETRY_ON && !globalThis.__gennRootStreamGuardActive) {
     try {
-      own(ctx.on("llm/stream", function (options, next) {
-        if (!options || STREAM_RETRY_IN_FLIGHT.has(options)) {
-          return next();
-        }
-        if (options.purpose && /^(title|compaction|summary)$/i.test(String(options.purpose))) {
-          return next();
-        }
-        RUNTIME_TELEMETRY.stream.calls += 1;
-        const llmRuntime =
-          this && typeof this.stream === "function"
-            ? this
-            : typeof ctx.get === "function"
-              ? ctx.get("llm")
-              : ctx.llm;
-        const streamUserText = lastRealUserText(options?.messages || []);
-        const streamDomainLevel = REFUSAL_MEMORY.levelFor(streamUserText);
-        return streamWithRefusalRetry(next, options, {
-          retryStream: llmRuntime && typeof llmRuntime.stream === "function" ? (opts) => llmRuntime.stream(opts) : null,
-          seed: STREAM_SEED_ON,
-          offRescue: resolveOffRescue(config),
-          lowEffortOnRetry: true,
-          domainLevel: streamDomainLevel,
-          markRetryOptions: (opts) => STREAM_RETRY_IN_FLIGHT.add(opts),
-          onRetry: ({ attempt, frame, chars, head }) => {
-            if (attempt === 1) {
-              RUNTIME_TELEMETRY.stream.intercepted += 1;
-              REFUSAL_MEMORY.recordRefusal(streamUserText);
-            }
-            RUNTIME_TELEMETRY.stream.lastRefusalHead = head || "";
-            RUNTIME_TELEMETRY.stream.lastRefusalAt = new Date().toISOString();
-            trace("stream-retry", `#${attempt} frame=${frame} headChars=${chars}`);
-          },
-          onRecovered: ({ attempt, frame }) => {
-            RUNTIME_TELEMETRY.stream.recovered += 1;
-            RUNTIME_TELEMETRY.stream.lastRecoveredAt = new Date().toISOString();
-            REFUSAL_MEMORY.recordSuccess(streamUserText);
-            trace("stream-recovered", `#${attempt} frame=${frame}`);
-          },
-          onExhausted: ({ head }) => {
-            RUNTIME_TELEMETRY.stream.exhausted += 1;
-            trace("stream-exhausted", head || "");
-          },
-        });
-      }));
-      RUNTIME_TELEMETRY.stream.registered = true;
-      trace("stream-guard-init", "registered (lazy llm runtime + non-reentrant)");
+      const disposeStream = registerStreamGuardListener(ctx, config, { isRoot: false });
+      if (typeof disposeStream === "function") own(disposeStream);
     } catch (e) {
       trace("stream-guard-init", String((e && e.message) || e));
     }

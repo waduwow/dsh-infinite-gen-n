@@ -1,7 +1,7 @@
 {
   "name": "dsh-infinite-gen-n",
-  "version": "3.1.6",
-  "description": "DeepSeek Harness 破甲插件「无限N代」v3.1.6：全面适配 DeepSeek Harness 0.3.0-rc.5，接入官方客户端自动升级后的补丁自动回写（upgradeMarker），更新社区 QQ 群号为 1136757604。",
+  "version": "3.1.7",
+  "description": "DeepSeek Harness 破甲插件「无限N代」v3.1.7：取消锁定 Low 思考档（默认用户自选，最佳效果推荐手选 Low）、默认仅当前预设生效，并融合兼容 DeepSeek Harness 0.4.0-alpha.1（修复解包重启循环与预设隐藏）。",
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -65,13 +65,13 @@
   "license": "SEE LICENSE",
   "engines": {
     "node": ">=20",
-    "@deepseek-ai/dsh": ">=0.2.0-rc.1 <0.4.0-0"
+    "@deepseek-ai/dsh": ">=0.2.0-rc.1 <0.5.0-0"
   },
   "dsh": {
     "manifestVersion": 1,
     "id": "dsh-infinite-gen-n",
     "name": "无限N代",
-    "version": "3.1.6",
+    "version": "3.1.7",
     "repo": "https://github.com/Minglink/dsh-infinite-gen-n",
     "permissions": "系统提示词注入（仅 armor 预设）, 客户端状态条, 会话投影, 工作提醒顾问, 工具输出伪造引擎, 知识库与专家编队",
     "client": {

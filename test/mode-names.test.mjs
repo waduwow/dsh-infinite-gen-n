@@ -31,6 +31,7 @@ test("N3.6 Bai is the default variant and the old n35 variant is removed", () =>
   assert.match(index, /const ARMOR_PRESET_ID = "armor";/);
   assert.match(index, /id: "armor-bai"/);
   assert.match(index, /name: "N3\.6 白 无限（推荐模式）"/);
+  assert.match(index, /id: "armor-bai"[\s\S]*?order:\s*50\b/);
   assert.match(index, /id: "armor-n3"/);
   assert.match(index, /id: "armor-spec"/);
   assert.match(index, /id: "armor-press"/);
